@@ -19,7 +19,6 @@
         "NSLocationWhenInUseUsageDescription": "لتوقيت الصلاة في الودجت حسب موقعك. لا يُرسل الموقع خارج الجهاز.",
         "NSMicrophoneUsageDescription": "لإرفاق فيديو مع مناسبة عائلية أو ذكرى.",
         "ITSAppUsesNonExemptEncryption": false,
-        "LSMinimumSystemVersion": "16.4",
         "LSApplicationQueriesSchemes": [
           "whatsapp"
         ],
