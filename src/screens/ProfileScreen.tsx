@@ -249,11 +249,8 @@ export function ProfileScreen({
     if (error === 'lock_required') {
       return 'افتح بقفل الجهاز للمتابعة.';
     }
-    if (error === 'other_device') {
-      return 'هذا الرقم مربوط بجهاز آخر. بعد تحديث الجوال أو حذف التطبيق اطلب من إدارة العائلة حذف الربط القديم ثم أعد الربط من هنا.';
-    }
-    if (error === 'device_other_account') {
-      return 'هذا الجهاز مربوط برقم آخر. اطلب من إدارة العائلة حذف الربط القديم إن لزم، ثم أعد المحاولة.';
+    if (error === 'other_device' || error === 'device_other_account') {
+      return 'هذا الرقم مستخدم على جهاز آخر.';
     }
     if (error === 'not_found' || error === 'not_allowed') {
       return 'هذا الرقم غير مسجل كعضو أو مندوب فرع لدى إدارة العائلة.';
@@ -733,7 +730,7 @@ export function ProfileScreen({
             onPress={submitLogin}
           />
           <Text style={styles.note}>
-            كل رقم بجهاز واحد. بعد تحديث الجوال أو حذف التطبيق اطلب من الإدارة حذف الربط القديم ثم اربط من هنا.
+            كل جهاز مرتبط برقم واحد. إذا كان الرقم مستخدماً على جهاز آخر فلن يتم الدخول من هنا.
           </Text>
         </SceneSection>
       )}
