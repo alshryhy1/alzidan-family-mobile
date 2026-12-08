@@ -34,6 +34,7 @@ import { spacing, type ThemePalette } from '../theme';
 import { useThemedStyles } from '../theme/useThemedStyles';
 import {
   DEFAULT_PHONE_COUNTRY_ID,
+  digitsOnly,
   formatPhoneDisplay,
   isValidPhone,
   parsePhoneToParts,
@@ -1019,6 +1020,10 @@ function DevicesTab({ phone, styles, onSqlMissing, onError }: TabProps) {
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<FamilyAdminDevice[]>([]);
   const [busyKey, setBusyKey] = useState('');
+  const [filter, setFilter] = useState('');
+  const [countryId, setCountryId] = useState(DEFAULT_PHONE_COUNTRY_ID);
+  const [national, setNational] = useState('');
+  const [okText, setOkText] = useState('');
   const canUnbind = canUnbindFamilyAdminDevices(phone);
 
   const load = useCallback(async () => {
@@ -1043,28 +1048,44 @@ function DevicesTab({ phone, styles, onSqlMissing, onError }: TabProps) {
     void load();
   }, [load]);
 
-  function confirmUnbind(item: FamilyAdminDevice) {
+  const filterDigits = digitsOnly(filter);
+  const visibleItems = filterDigits
+    ? items.filter((item) => digitsOnly(item.phoneKey).includes(filterDigits))
+    : items;
+
+  function confirmUnbind(targetPhone: string, clearForm = false) {
+    const cleaned = String(targetPhone || '').trim();
+    if (!cleaned) {
+      onError('اكتب رقم الجوال لحذف الربط.');
+      return;
+    }
     Alert.alert(
       'حذف ربط الجهاز',
-      `حذف ربط ${item.phoneKey}؟ بعدها يدخل صاحب الرقم من الجهاز الجديد (بعد التحديث أو إعادة التثبيت).`,
+      `حذف ربط ${cleaned}؟ بعدها يدخل صاحب الرقم من الجهاز الجديد بعد آخر تحديث.`,
       [
         { text: 'إلغاء', style: 'cancel' },
         {
           text: 'حذف الربط',
           style: 'destructive',
           onPress: () => {
-            void doUnbind(item.phoneKey);
+            void doUnbind(cleaned, clearForm);
           },
         },
       ],
     );
   }
 
-  async function doUnbind(phoneKey: string) {
+  async function doUnbind(phoneKey: string, clearForm = false) {
     setBusyKey(phoneKey);
+    setOkText('');
     onError('');
     try {
       await unbindFamilyAdminDevice(phone, phoneKey);
+      if (clearForm) {
+        setNational('');
+        setFilter('');
+      }
+      setOkText(`تم حذف ربط ${phoneKey}. يدخل الآن من جواله الجديد.`);
       await load();
     } catch (error) {
       if (error instanceof FamilyAdminRpcMissingError) onSqlMissing();
@@ -1074,16 +1095,53 @@ function DevicesTab({ phone, styles, onSqlMissing, onError }: TabProps) {
     }
   }
 
+  function submitUnbindByPhone() {
+    const e164 = toE164(countryId, national);
+    if (!isValidPhone(countryId, national) || !e164) {
+      onError('اكتب رقم جوال صحيح مع اختيار الدولة.');
+      return;
+    }
+    confirmUnbind(e164, true);
+  }
+
   return (
     <SceneSection title="جهاز">
       <Text style={styles.hint}>
         {canUnbind
-          ? 'بعد تحديث جوال العضو أو حذف التطبيق: احذف الربط هنا، ثم يدخل بالرقم من الجهاز الجديد.'
+          ? 'الأعضاء اللي حدّثوا جوالاتهم ما يدخلون حتى تحذف الربط القديم. اكتب رقمهم أو احذفه من القائمة، ثم يربطون من الجهاز الجديد.'
           : 'عرض الأجهزة المربوطة. حذف الربط متاح لرقم الإدارة المعتمد فقط.'}
       </Text>
+      {canUnbind ? (
+        <>
+          <Text style={styles.fieldLabel}>حذف ربط برقم العضو</Text>
+          <PhoneField
+            countryId={countryId}
+            national={national}
+            onCountryChange={setCountryId}
+            onNationalChange={setNational}
+          />
+          <ActionButton
+            label={busyKey ? 'جاري الحذف…' : 'حذف الربط'}
+            onPress={submitUnbindByPhone}
+          />
+        </>
+      ) : null}
+      {okText ? <Text style={styles.okText}>{okText}</Text> : null}
+      <TextInput
+        onChangeText={setFilter}
+        placeholder="تصفية بالقائمة… رقم"
+        placeholderTextColor="#8A7A6A"
+        style={styles.input}
+        textAlign="right"
+        value={filter}
+        keyboardType="phone-pad"
+      />
       {loading ? <Text style={styles.meta}>جاري التحميل…</Text> : null}
       {!loading && items.length === 0 ? <Text style={styles.meta}>لا توجد أجهزة مربوطة.</Text> : null}
-      {items.map((item) => (
+      {!loading && items.length > 0 && visibleItems.length === 0 ? (
+        <Text style={styles.meta}>لا نتائج لهذا الرقم في القائمة.</Text>
+      ) : null}
+      {visibleItems.map((item) => (
         <View key={`${item.id}-${item.phoneKey}`} style={styles.card}>
           <Text style={styles.cardName}>{item.phoneKey}</Text>
           {item.label ? <Text style={styles.cardMeta}>{item.label}</Text> : null}
@@ -1091,7 +1149,7 @@ function DevicesTab({ phone, styles, onSqlMissing, onError }: TabProps) {
           {canUnbind ? (
             <Pressable
               disabled={busyKey === item.phoneKey}
-              onPress={() => confirmUnbind(item)}
+              onPress={() => confirmUnbind(item.phoneKey)}
               style={styles.linkBtn}
             >
               <Text style={styles.linkText}>
