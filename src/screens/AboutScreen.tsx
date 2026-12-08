@@ -87,7 +87,7 @@ export function AboutScreen() {
       <View style={styles.version}>
         <Text style={styles.versionTitle}>النسخة {appVersion}</Text>
         <Text style={styles.versionText}>تطبيق عائلة مطلق الزيدان على الجوال.</Text>
-        <Text style={styles.versionText}>آخر نسخة للمتجر: حدّث من App Store إذا التطبيق يقفل عند الفتح على آيفون حديث.</Text>
+        <Text style={styles.versionText}>يتطلب iOS 16.4 فأكثر. النسخ القديمة تبقى تعمل؛ التحديث من المتجر لمن يحتاج إصلاح الفتح على الآيفون الحديث.</Text>
       </View>
     </Screen>
   );

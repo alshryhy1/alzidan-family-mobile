@@ -108,7 +108,12 @@ async function fetchRemoteMinimum(): Promise<{ version: string; build: number; s
   }
 }
 
-/** Fail-open if the store or settings cannot be reached. Block only when a newer copy is known. */
+/**
+ * Fail-open by default so working older installs keep opening.
+ * Do NOT auto-block just because the App Store has a newer marketing version.
+ * Block only when admin explicitly sets app_ios_min_* AND that minimum is
+ * actually available on the store (otherwise users get stuck).
+ */
 export async function checkAppStoreGate(): Promise<AppStoreGateResult> {
   if (__DEV__) {
     return { required: false, storeUrl: FALLBACK_STORE_URL };
@@ -118,26 +123,25 @@ export async function checkAppStoreGate(): Promise<AppStoreGateResult> {
   const [store, remote] = await Promise.all([fetchStoreListing(), fetchRemoteMinimum()]);
   const storeUrl = remote.storeUrl || store?.storeUrl || FALLBACK_STORE_URL;
 
-  // Already on (or newer than) the live App Store train — never trap the user.
-  if (store?.version && localVersion && compareVersions(localVersion, store.version) >= 0) {
+  const hasRemoteVersion = Boolean(remote.version);
+  const hasRemoteBuild = remote.build > 0;
+  if (!hasRemoteVersion && !hasRemoteBuild) {
     return { required: false, storeUrl };
   }
 
-  if (store?.version && localVersion && compareVersions(localVersion, store.version) < 0) {
-    return { required: true, storeUrl };
-  }
-  // Remote minimum above what the store can deliver = impossible update → fail open.
   if (
-    remote.version &&
+    hasRemoteVersion &&
     store?.version &&
     compareVersions(remote.version, store.version) > 0
   ) {
+    // Admin asked for a version the store cannot deliver yet.
     return { required: false, storeUrl };
   }
-  if (remote.version && localVersion && compareVersions(localVersion, remote.version) < 0) {
+
+  if (hasRemoteVersion && localVersion && compareVersions(localVersion, remote.version) < 0) {
     return { required: true, storeUrl };
   }
-  if (remote.build > 0 && localBuild > 0 && localBuild < remote.build) {
+  if (hasRemoteBuild && localBuild > 0 && localBuild < remote.build) {
     return { required: true, storeUrl };
   }
   return { required: false, storeUrl };
