@@ -118,8 +118,21 @@ export async function checkAppStoreGate(): Promise<AppStoreGateResult> {
   const [store, remote] = await Promise.all([fetchStoreListing(), fetchRemoteMinimum()]);
   const storeUrl = remote.storeUrl || store?.storeUrl || FALLBACK_STORE_URL;
 
+  // Already on (or newer than) the live App Store train — never trap the user.
+  if (store?.version && localVersion && compareVersions(localVersion, store.version) >= 0) {
+    return { required: false, storeUrl };
+  }
+
   if (store?.version && localVersion && compareVersions(localVersion, store.version) < 0) {
     return { required: true, storeUrl };
+  }
+  // Remote minimum above what the store can deliver = impossible update → fail open.
+  if (
+    remote.version &&
+    store?.version &&
+    compareVersions(remote.version, store.version) > 0
+  ) {
+    return { required: false, storeUrl };
   }
   if (remote.version && localVersion && compareVersions(localVersion, remote.version) < 0) {
     return { required: true, storeUrl };
