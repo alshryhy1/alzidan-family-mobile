@@ -1046,7 +1046,7 @@ function DevicesTab({ phone, styles, onSqlMissing, onError }: TabProps) {
   function confirmUnbind(item: FamilyAdminDevice) {
     Alert.alert(
       'حذف ربط الجهاز',
-      `حذف ربط ${item.phoneKey}؟ بعدها يدخل صاحب الرقم من جهازه من جديد.`,
+      `حذف ربط ${item.phoneKey}؟ بعدها يدخل صاحب الرقم من الجهاز الجديد (بعد التحديث أو إعادة التثبيت).`,
       [
         { text: 'إلغاء', style: 'cancel' },
         {
@@ -1078,8 +1078,8 @@ function DevicesTab({ phone, styles, onSqlMissing, onError }: TabProps) {
     <SceneSection title="جهاز">
       <Text style={styles.hint}>
         {canUnbind
-          ? 'حذف الربط من التطبيق لرقم الإدارة فقط.'
-          : 'عرض الأجهزة المربوطة. حذف الربط من التطبيق لرقم الإدارة فقط.'}
+          ? 'بعد تحديث جوال العضو أو حذف التطبيق: احذف الربط هنا، ثم يدخل بالرقم من الجهاز الجديد.'
+          : 'عرض الأجهزة المربوطة. حذف الربط متاح لرقم الإدارة المعتمد فقط.'}
       </Text>
       {loading ? <Text style={styles.meta}>جاري التحميل…</Text> : null}
       {!loading && items.length === 0 ? <Text style={styles.meta}>لا توجد أجهزة مربوطة.</Text> : null}
