@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ImageBackground, StyleSheet, Text, View } from 'react-native';
+import { AppState, ImageBackground, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { spacing, type ThemePalette } from '../theme';
@@ -19,7 +19,7 @@ import {
 } from '../utils/pulseAffinity';
 import type { OccasionMotif } from '../utils/pulseOccasionTheme';
 import { occasionMark, resolveOccasionTheme, resolveSchoolBreakTheme } from '../utils/pulseOccasionTheme';
-import { daysWord } from '../utils/pulseSeason';
+import { daysWord, riyadhYmd } from '../utils/pulseSeason';
 import { resolveSchoolPulse, schoolPulseA11y } from '../utils/pulseSchoolCalendar';
 import {
   resolveWeatherSky,
@@ -131,13 +131,15 @@ function occasionSource(motif: OccasionMotif) {
 
 function SchoolBreakCard({
   city,
+  day,
   hourSlot,
 }: {
   city?: string | null;
+  day: string;
   hourSlot: number;
 }) {
   const styles = usePulseStyles();
-  const snap = useMemo(() => resolveSchoolPulse(new Date(), city), [city, hourSlot]);
+  const snap = useMemo(() => resolveSchoolPulse(new Date(), city), [city, day, hourSlot]);
   const theme = resolveSchoolBreakTheme(snap?.phase ?? 'school');
   const kicker = snap?.kicker || 'الدراسة والعطل';
   const days = snap?.daysLabel || '';
@@ -262,13 +264,24 @@ export function PulseLiveBoard({
   const p = useThemePalette();
   const styles = usePulseStyles();
   const show = useMemo(() => new Set(parts.length ? parts : ALL_PULSE_PARTS), [parts]);
-  const [hourSlot, setHourSlot] = useState(() => pulseHourSlot());
+  const [clock, setClock] = useState(() => ({
+    hourSlot: pulseHourSlot(),
+    day: riyadhYmd(),
+  }));
   useEffect(() => {
-    const id = setInterval(() => {
-      setHourSlot(pulseHourSlot());
-    }, 60 * 1000);
-    return () => clearInterval(id);
+    const bump = () => {
+      setClock({ hourSlot: pulseHourSlot(), day: riyadhYmd() });
+    };
+    const id = setInterval(bump, 30 * 1000);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') bump();
+    });
+    return () => {
+      clearInterval(id);
+      sub.remove();
+    };
   }, []);
+  const hourSlot = clock.hourSlot;
   const ticker = useMemo(
     () => pickPulseTickerItems({ notices, delegates, now: Date.now() }),
     [notices, delegates, hourSlot],
@@ -312,7 +325,7 @@ export function PulseLiveBoard({
       ) : null}
       {show.has('tiles') ? (
         <>
-          <SchoolBreakCard city={model.weather?.placeLabel} hourSlot={hourSlot} />
+          <SchoolBreakCard city={model.weather?.placeLabel} day={clock.day} hourSlot={hourSlot} />
           <View style={styles.tiles}>
             <WeatherCard model={model} />
             <CountdownCard model={model} />

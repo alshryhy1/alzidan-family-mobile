@@ -44,6 +44,10 @@ assert(hailNow?.kicker === 'متبقي على إجازة منتصف العام',
 assert(hailNow?.days === 28, 'من ١١ ديسمبر إلى ٨ يناير = ٢٨ يومًا: ' + hailNow?.days);
 assert(hailNow?.daysLabel === '28 يوم', 'تسمية الأيام: ' + hailNow?.daysLabel);
 
+const hailNextDay = resolveSchoolPulse(atRiyadh('2026-12-12'), 'حائل');
+assert(hailNextDay?.days === 27, 'اليوم التالي ينقص يومًا من العدّ: ' + hailNextDay?.days);
+assert(hailNextDay?.phase === 'school', '١٢ ديسمبر ما زالت دراسة');
+
 const midyearStart = resolveSchoolPulse(atRiyadh('2027-01-08'), 'حائل');
 assert(midyearStart?.phase === 'break', '٨ يناير بداية إجازة منتصف العام');
 assert(midyearStart?.kicker === 'إجازة منتصف العام', 'عنوان الإجازة');
@@ -69,6 +73,28 @@ const summer = resolveSchoolPulse(atRiyadh('2027-07-10'), 'حائل');
 assert(summer?.phase === 'break' && summer?.label === 'الإجازة الصيفية', 'يوليو = الإجازة الصيفية');
 assert(summer?.days > 0, 'عدّ تنازلي حتى بداية العام التالي');
 
+const lastSummerDay = resolveSchoolPulse(atRiyadh('2027-08-21'), 'حائل');
+assert(lastSummerDay?.phase === 'break', '٢١ أغسطس ٢٠٢٧ ما زالت صيفية');
+const year1449 = resolveSchoolPulse(atRiyadh('2027-08-22'), 'حائل');
+assert(year1449?.phase === 'school', '٢٢ أغسطس ٢٠٢٧ بداية عام ١٤٤٩');
+assert(year1449?.kicker.includes('الوطني'), 'أول محطة ١٤٤٩ اليوم الوطني: ' + year1449?.kicker);
+
+const year1450 = resolveSchoolPulse(atRiyadh('2028-08-20'), 'حائل');
+assert(year1450?.phase === 'school', '٢٠ أغسطس ٢٠٢٨ بداية عام ١٤٥٠');
+assert(year1450?.kicker.includes('الوطني'), 'أول محطة ١٤٥٠ اليوم الوطني');
+
+const summer1450 = resolveSchoolPulse(atRiyadh('2029-06-28'), 'حائل');
+assert(summer1450?.phase === 'break', '٢٨ يونيو ٢٠٢٩ صيفية معلنة');
+const year1451 = resolveSchoolPulse(atRiyadh('2029-08-26'), 'حائل');
+assert(year1451?.phase === 'school', '٢٦ أغسطس ٢٠٢٩ بداية ١٤٥١ المعلنة من الوزارة');
+
+const later = resolveSchoolPulse(atRiyadh('2031-09-10'), 'حائل');
+assert(Boolean(later), 'بعد آخر جدول معلن المربع لا ينطفئ');
+assert(later?.phase === 'school' || later?.phase === 'break', 'سنة مرحّلة هجريًا ما تزال دراسة أو إجازة');
+
+const jeddah1451 = resolveSchoolPulse(atRiyadh('2029-09-02'), 'جدة');
+assert(jeddah1451?.phase === 'school', '٢ سبتمبر ٢٠٢٩ جدة بداية ١٤٥١');
+
 assert(
   schoolPulseA11y(hailNow) === 'متبقي على إجازة منتصف العام 28 يوم',
   'وصف الوصولية',
@@ -79,6 +105,8 @@ assert(board.includes('SchoolBreakCard'), 'مربع الدراسة والعطل 
 assert(board.includes('resolveSchoolPulse'), 'اللوحة تقرأ تقويم الوزارة');
 assert(board.includes('schoolPlaque'), 'لوحة مستقلة — ليست مربع الجو');
 assert(board.includes('الدراسة والعطل'), 'عنوان ثابت للمربع');
+assert(board.includes('riyadhYmd'), 'العدّ يتبع يوم الرياض لا ساعة الجهاز فقط');
+assert(board.includes("AppState.addEventListener('change'"), 'التحديث عند رجوع التطبيق من الخلفية');
 assert(
   /SchoolBreakCard[\s\S]*<View style=\{styles\.tiles\}>/.test(board),
   'مربع الدراسة فوق صف الجو ورمضان وليس داخله',
