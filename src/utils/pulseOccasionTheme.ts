@@ -59,3 +59,17 @@ export function resolveOccasionTheme(id?: PulseSeasonId | null): OccasionTheme {
   }
   return { motif, from: '#FFF8EC', to: '#EDE3C9', text: '#173F35', muted: '#66736E' };
 }
+
+/** Dedicated Pulse tile: study vs holiday. */
+export function resolveSchoolBreakTheme(phase: 'school' | 'break'): OccasionTheme {
+  if (phase === 'break') {
+    return {
+      motif: 'plain',
+      from: '#7A3B12',
+      to: '#C4A35A',
+      text: '#FFF8EC',
+      muted: 'rgba(255,248,236,0.86)',
+    };
+  }
+  return resolveOccasionTheme('school_start');
+}
