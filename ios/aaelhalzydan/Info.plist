@@ -32,7 +32,7 @@
       </dict>
     </array>
     <key>CFBundleVersion</key>
-    <string>82</string>
+    <string>83</string>
     <key>ITSAppUsesNonExemptEncryption</key>
     <false/>
     <key>LSApplicationQueriesSchemes</key>
@@ -61,7 +61,7 @@
     <key>NSPhotoLibraryUsageDescription</key>
     <string>لإرفاق صورة أو فيديو مع مناسبة عائلية أو ذكرى.</string>
     <key>RCTNewArchEnabled</key>
-    <true/>
+    <false/>
     <key>UIBackgroundModes</key>
     <array>
       <string>remote-notification</string>

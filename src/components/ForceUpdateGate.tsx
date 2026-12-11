@@ -1,30 +1,34 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { AppState, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { checkAppStoreGate } from '../services/appStoreGate';
 import { spacing, typography } from '../theme';
 import { useThemePalette } from '../theme/ThemeContext';
 
 type ForceUpdateGateProps = {
-  children: React.ReactNode;
+  children: ReactNode;
 };
 
 export function ForceUpdateGate({ children }: ForceUpdateGateProps) {
-  const p = useThemePalette();
+  const theme = useThemePalette();
+  const p = {
+    heroDeep: theme?.heroDeep || '#1E2925',
+    goldSoft: theme?.goldSoft || '#E8D5A3',
+    cream: theme?.cream || '#F3EBD9',
+    primaryDark: theme?.primaryDark || '#2F4A43',
+    gold: theme?.gold || '#C4A35A',
+    white: theme?.white || '#FFFFFF',
+  };
   const [blocked, setBlocked] = useState(false);
   const [storeUrl, setStoreUrl] = useState('https://apps.apple.com/sa/app/id6797335229');
-  const [ready, setReady] = useState(false);
 
   const inspect = async () => {
     try {
       const result = await checkAppStoreGate();
       setStoreUrl(result.storeUrl);
-      setBlocked(result.required);
+      setBlocked(Boolean(result.required));
     } catch {
       setBlocked(false);
-    } finally {
-      setReady(true);
     }
   };
 
@@ -43,32 +47,22 @@ export function ForceUpdateGate({ children }: ForceUpdateGateProps) {
     });
   };
 
-  if (!ready) {
-    return (
-      <View style={[styles.shell, { backgroundColor: p.heroDeep || '#1E2925' }]}>
-        <SafeAreaView style={styles.panel}>
-          <Text style={[styles.brand, { color: p.goldSoft || '#E8D5A3' }]}>عائلة الزيدان</Text>
-        </SafeAreaView>
-      </View>
-    );
-  }
-
   if (!blocked) return <>{children}</>;
 
   return (
-    <View style={[styles.shell, { backgroundColor: p.heroDeep || '#1E2925' }]}>
-      <SafeAreaView style={styles.panel}>
-        <Text style={[styles.title, { color: p.goldSoft || '#E8D5A3' }]}>يوجد تحديث جديد</Text>
-        <Text style={[styles.body, { color: p.cream || '#F3EBD9' }]}>
+    <View style={[styles.shell, { backgroundColor: p.heroDeep }]}>
+      <View style={styles.panel}>
+        <Text style={[styles.title, { color: p.goldSoft }]}>يوجد تحديث جديد</Text>
+        <Text style={[styles.body, { color: p.cream }]}>
           هذه النسخة لم تعد تُستخدم. حدّث التطبيق من المتجر لتفتحه.
         </Text>
         <Pressable
           onPress={openStore}
-          style={[styles.button, { backgroundColor: p.primaryDark || '#2F4A43', borderColor: p.gold || '#C4A35A' }]}
+          style={[styles.button, { backgroundColor: p.primaryDark, borderColor: p.gold }]}
         >
-          <Text style={[styles.buttonLabel, { color: p.white || '#FFFFFF' }]}>تحديث التطبيق</Text>
+          <Text style={[styles.buttonLabel, { color: p.white }]}>تحديث التطبيق</Text>
         </Pressable>
-      </SafeAreaView>
+      </View>
     </View>
   );
 }
@@ -82,12 +76,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: spacing.xl,
     gap: spacing.md,
-  },
-  brand: {
-    fontSize: typography.title,
-    fontWeight: '800',
-    textAlign: 'center',
-    writingDirection: 'rtl',
   },
   title: {
     fontSize: 28,

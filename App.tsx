@@ -57,6 +57,7 @@ import { trackAppView } from './src/services/viewTracking';
 import { spacing, typography, type ThemePalette } from './src/theme';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { DeviceLockGate } from './src/components/DeviceLockGate';
+import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { ForceUpdateGate } from './src/components/ForceUpdateGate';
 import type { MemberRequest, PublicScreen, TreeChild } from './src/types';
 import { isFamilyEventPubliclyVisible } from './src/utils/eventVisibility';
@@ -66,7 +67,11 @@ import { canonicalizePhone } from './src/utils/phone';
 import { resolveEncounterMode } from './src/utils/personEncounter';
 import { collectBranchTreeStats, emptyWorkStatusCounts } from './src/utils/treeStats';
 
-I18nManager.allowRTL(true);
+try {
+  I18nManager.allowRTL(true);
+} catch {
+  // RTL is preferred but must not kill launch.
+}
 
 /** Expo Go + simulator: expected limits — must not cover the UI during visual review. */
 LogBox.ignoreLogs([
@@ -279,7 +284,14 @@ function AppChrome() {
     });
   }, [activeEvents, specialCardTickerItems.length, bannerMessages.length]);
 
-  useEffect(() => setupPushRegistration(), []);
+  useEffect(() => {
+    try {
+      return setupPushRegistration();
+    } catch (error) {
+      console.warn('[PUSH] setupPushRegistration failed; continuing', error);
+      return undefined;
+    }
+  }, []);
 
   useEffect(() => {
     trackAppView('app/mobile').catch(() => undefined);
@@ -326,39 +338,49 @@ function AppChrome() {
   }, []);
 
   useEffect(() => {
-    const receivedSub = Notifications.addNotificationReceivedListener((notification) => {
-      const formatted = formatFormalNotificationFromPayload({
-        title: notification.request.content.title,
-        body: notification.request.content.body,
-        data: notification.request.content.data as Record<string, unknown>,
+    let receivedSub: { remove: () => void } | null = null;
+    let responseSub: { remove: () => void } | null = null;
+    try {
+      receivedSub = Notifications.addNotificationReceivedListener((notification) => {
+        const formatted = formatFormalNotificationFromPayload({
+          title: notification.request.content.title,
+          body: notification.request.content.body,
+          data: notification.request.content.data as Record<string, unknown>,
+        });
+
+        console.log('PUSH_RECEIVED_FORMAL', {
+          title: formatted.title,
+          body: formatted.body,
+          typeLabel: formatted.typeLabel,
+        });
       });
 
-      console.log('PUSH_RECEIVED_FORMAL', {
-        title: formatted.title,
-        body: formatted.body,
-        typeLabel: formatted.typeLabel,
-      });
-    });
+      responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
+        const formatted = formatFormalNotificationFromPayload({
+          title: response.notification.request.content.title,
+          body: response.notification.request.content.body,
+          data: response.notification.request.content.data as Record<string, unknown>,
+        });
 
-    const responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
-      const formatted = formatFormalNotificationFromPayload({
-        title: response.notification.request.content.title,
-        body: response.notification.request.content.body,
-        data: response.notification.request.content.data as Record<string, unknown>,
-      });
+        console.log('PUSH_RESPONSE_FORMAL', {
+          title: formatted.title,
+          body: formatted.body,
+          typeLabel: formatted.typeLabel,
+        });
 
-      console.log('PUSH_RESPONSE_FORMAL', {
-        title: formatted.title,
-        body: formatted.body,
-        typeLabel: formatted.typeLabel,
+        setScreen(screenFromPushData(response.notification.request.content.data as Record<string, unknown>));
       });
-
-      setScreen(screenFromPushData(response.notification.request.content.data as Record<string, unknown>));
-    });
+    } catch (error) {
+      console.warn('[PUSH] notification listeners failed; continuing', error);
+    }
 
     return () => {
-      receivedSub.remove();
-      responseSub.remove();
+      try {
+        receivedSub?.remove();
+        responseSub?.remove();
+      } catch {
+        // ignore
+      }
     };
   }, []);
 
@@ -1128,13 +1150,15 @@ function AppChrome() {
 
 export default function App() {
   return (
-    <ThemeProvider>
-      <ForceUpdateGate>
-        <DeviceLockGate>
-          <AppChrome />
-        </DeviceLockGate>
-      </ForceUpdateGate>
-    </ThemeProvider>
+    <ErrorBoundary>
+      <ThemeProvider>
+        <ForceUpdateGate>
+          <DeviceLockGate>
+            <AppChrome />
+          </DeviceLockGate>
+        </ForceUpdateGate>
+      </ThemeProvider>
+    </ErrorBoundary>
   );
 }
 

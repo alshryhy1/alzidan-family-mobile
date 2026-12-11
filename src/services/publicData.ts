@@ -20,7 +20,7 @@ import {
   normalizeWorkplace,
 } from '../utils/treeStats';
 import { isPublicLineageHiddenPerson } from '../utils/personVisibility';
-import { callPublicRpc, selectPublicRows } from './supabase';
+import { callPublicRpc, isSupabaseConfigured, selectPublicRows } from './supabase';
 
 type BranchRow = {
   key: string;
@@ -413,6 +413,24 @@ async function loadSpouseSummaryRows() {
 }
 
 export async function loadPublicData() {
+  if (!isSupabaseConfigured()) {
+    return {
+      branches: [],
+      parents: [],
+      children: [],
+      events: [],
+      affinityStats: {
+        total: 0,
+        insideCount: 0,
+        outsideCount: 0,
+        unknownCount: 0,
+        insidePct: 0,
+        outsidePct: 0,
+        unknownPct: 0,
+        topInsideBranches: [],
+      },
+    };
+  }
   const [branchRows, parentRows, childRows, eventRows, spouseSummaryRows] = await Promise.all([
     selectPublicRows<BranchRow>('tree_branches?select=key,title&order=key.asc'),
     selectPublicRows<ParentRow>('tree_parents?select=id,branch_key,name&order=id.asc'),
