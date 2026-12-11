@@ -42,9 +42,14 @@ export type SchoolPulseSnap = {
   phase: 'school' | 'break';
   label: string;
   kicker: string;
+  /** Under the kicker during a break: countdown to return to school. */
+  caption?: string;
   days: number;
   daysLabel: string;
 };
+
+const HAPPY_BREAK = 'إجازة سعيدة';
+const UNTIL_SCHOOL = 'متبقي على بداية الدوام';
 
 const BREAK_LABEL: Record<SchoolBreakId, string> = {
   national: 'إجازة اليوم الوطني',
@@ -238,16 +243,26 @@ function nextBreak(year: SchoolYear, ymd: string): SchoolBreak | null {
   return upcoming[0] ?? null;
 }
 
-function snapOnBreak(row: SchoolBreak, today: string, region: SchoolRegion): SchoolPulseSnap {
-  const untilEnd = Math.max(0, diffDays(today, row.end));
+function snapHappyBreak(
+  label: string,
+  resumeYmd: string,
+  today: string,
+  region: SchoolRegion,
+): SchoolPulseSnap {
+  const days = Math.max(0, diffDays(today, resumeYmd));
   return {
     region,
     phase: 'break',
-    label: row.label,
-    kicker: row.label,
-    days: untilEnd,
-    daysLabel: untilEnd <= 0 ? 'اليوم' : daysWord(untilEnd),
+    label,
+    kicker: HAPPY_BREAK,
+    caption: UNTIL_SCHOOL,
+    days,
+    daysLabel: days <= 0 ? 'اليوم' : daysWord(days),
   };
+}
+
+function snapOnBreak(row: SchoolBreak, today: string, region: SchoolRegion): SchoolPulseSnap {
+  return snapHappyBreak(row.label, addDays(row.end, 1), today, region);
 }
 
 function snapUntil(label: string, target: string, today: string, region: SchoolRegion): SchoolPulseSnap {
@@ -279,15 +294,7 @@ export function resolveSchoolPulse(
 
     if (today < year.schoolStart) {
       if (today >= priorSummer || i === 0) {
-        const untilSchool = Math.max(0, diffDays(today, year.schoolStart));
-        return {
-          region,
-          phase: 'break',
-          label: BREAK_LABEL.summer,
-          kicker: BREAK_LABEL.summer,
-          days: untilSchool,
-          daysLabel: untilSchool <= 0 ? 'اليوم' : daysWord(untilSchool),
-        };
+        return snapHappyBreak(BREAK_LABEL.summer, year.schoolStart, today, region);
       }
       continue;
     }
@@ -301,15 +308,7 @@ export function resolveSchoolPulse(
     }
 
     if (today >= year.summerStart && today <= summerEnd) {
-      const untilSchool = Math.max(0, diffDays(today, nextStart));
-      return {
-        region,
-        phase: 'break',
-        label: BREAK_LABEL.summer,
-        kicker: BREAK_LABEL.summer,
-        days: untilSchool,
-        daysLabel: untilSchool <= 0 ? 'اليوم' : daysWord(untilSchool),
-      };
+      return snapHappyBreak(BREAK_LABEL.summer, nextStart, today, region);
     }
   }
 
@@ -318,5 +317,5 @@ export function resolveSchoolPulse(
 
 export function schoolPulseA11y(snap: SchoolPulseSnap | null): string {
   if (!snap) return 'الدراسة والعطل';
-  return `${snap.kicker} ${snap.daysLabel}`;
+  return [snap.kicker, snap.caption, snap.daysLabel].filter(Boolean).join(' ');
 }

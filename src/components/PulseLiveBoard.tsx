@@ -142,6 +142,7 @@ function SchoolBreakCard({
   const snap = useMemo(() => resolveSchoolPulse(new Date(), city), [city, day, hourSlot]);
   const theme = resolveSchoolBreakTheme(snap?.phase ?? 'school');
   const kicker = snap?.kicker || 'الدراسة والعطل';
+  const caption = snap?.caption || '';
   const days = snap?.daysLabel || '';
   return (
     <LinearGradient
@@ -155,6 +156,11 @@ function SchoolBreakCard({
       <Text numberOfLines={2} style={[styles.schoolKicker, { color: theme.text }]}>
         {kicker}
       </Text>
+      {caption ? (
+        <Text numberOfLines={1} style={[styles.schoolCaption, { color: theme.muted }]}>
+          {caption}
+        </Text>
+      ) : null}
       {days ? (
         <Text numberOfLines={1} style={[styles.schoolDays, { color: theme.text }]}>
           {days}
@@ -413,6 +419,13 @@ function pulseStyles(p: ThemePalette) {
       fontSize: 15,
       fontWeight: '700',
       lineHeight: 22,
+      textAlign: 'center',
+      writingDirection: 'rtl',
+    },
+    schoolCaption: {
+      fontSize: 13,
+      fontWeight: '700',
+      lineHeight: 20,
       textAlign: 'center',
       writingDirection: 'rtl',
     },
