@@ -256,13 +256,14 @@ export function HomeScreen({
       <DataState error={error} loading={loading} onRetry={onRetry} />
 
       <View style={styles.creamStage}>
-        {!loading && !error ? (
+        {!loading ? (
           <PulseLiveBoard
             model={{
               online: pulseOnline,
               weather,
               season,
             }}
+            onOpenQuran={onOpenQuran}
             parts={['presence']}
             tone="stage"
           />
@@ -413,7 +414,7 @@ export function HomeScreen({
           </Pressable>
         </View>
 
-        {!loading && !error ? (
+        {!loading ? (
           <PulseLiveBoard
             affinity={
               affinityStats

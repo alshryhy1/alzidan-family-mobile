@@ -333,6 +333,7 @@ export function PulseLiveBoard({
           <Text style={styles.presenceValue}>{presenceValue(online)}</Text>
         </LinearGradient>
       ) : null}
+      {onOpenQuran ? <QuranCard onPress={onOpenQuran} /> : null}
       {showStatCircles ? (
         <View style={styles.statCirclesBlock}>
           <StatCircleGroup title="المصاهرة" circles={affinityCircles} styles={styles} />
@@ -344,7 +345,6 @@ export function PulseLiveBoard({
       ) : null}
       {show.has('tiles') ? (
         <>
-          {onOpenQuran ? <QuranCard onPress={onOpenQuran} /> : null}
           <SchoolBreakCard city={model.weather?.placeLabel} hourSlot={hourSlot} />
           <View style={styles.tiles}>
             <WeatherCard model={model} />
