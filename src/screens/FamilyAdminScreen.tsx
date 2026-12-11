@@ -202,6 +202,9 @@ export function FamilyAdminScreen({ onBack, adminPhone }: FamilyAdminScreenProps
         <Text style={styles.lead}>
           اعتماد طلب الجوال من النموذج هنا: ابحث عن الشخص ثم اربطه. صلاحيات المناديب أيضاً من التطبيق. الشجرة والاستيراد يبقيان في الموقع.
         </Text>
+        {phone ? (
+          <Text style={styles.hint}>الجوال المتصل بهذه الجلسة: {formatPhoneDisplay(phone)}</Text>
+        ) : null}
       </SceneSection>
       <View style={styles.tabs}>
         {tabs.map((item) => {
@@ -491,7 +494,9 @@ function PhonesTab({ phone, styles, onSqlMissing, onError }: TabProps) {
 
   return (
     <SceneSection title="جوالات">
-      <Text style={styles.hint}>ربط أو تعديل جوال العضو على الصف الموجود. لا إنشاء شخص جديد.</Text>
+      <Text style={styles.hint}>
+        الأرقام ما تظهر تلقائياً. اكتب اسم الشخص ثم بحث؛ يظهر الجوال المربوط مع النتيجة وبعد اختيار الشخص.
+      </Text>
       <TextInput
         onChangeText={setQuery}
         placeholder="اسم الشخص"
@@ -505,6 +510,9 @@ function PhonesTab({ phone, styles, onSqlMissing, onError }: TabProps) {
         }}
       />
       <ActionButton label={searching ? 'جاري البحث…' : 'بحث'} onPress={() => void runSearch()} />
+      {!selected && !searching && matches.length === 0 ? (
+        <Text style={styles.meta}>لا نتائج بعد. ابحث بالاسم لعرض الجوال المتصل إن وُجد.</Text>
+      ) : null}
       {selected ? (
         <View style={styles.card}>
           <Text style={styles.cardName}>{selected.displayName}</Text>
