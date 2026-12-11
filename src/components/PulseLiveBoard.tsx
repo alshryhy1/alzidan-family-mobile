@@ -21,6 +21,7 @@ import type { OccasionMotif } from '../utils/pulseOccasionTheme';
 import { occasionMark, resolveOccasionTheme, resolveSchoolBreakTheme } from '../utils/pulseOccasionTheme';
 import { daysWord, riyadhYmd } from '../utils/pulseSeason';
 import { resolveSchoolPulse, schoolPulseA11y } from '../utils/pulseSchoolCalendar';
+import { pulsePrayerA11y, resolveNextPrayer } from '../utils/pulsePrayer';
 import {
   resolveWeatherSky,
   weatherSkyAssetKey,
@@ -170,6 +171,47 @@ function SchoolBreakCard({
   );
 }
 
+function PrayerCard({
+  city,
+  day,
+  hourSlot,
+  tick,
+}: {
+  city?: string | null;
+  day: string;
+  hourSlot: number;
+  tick: number;
+}) {
+  const styles = usePulseStyles();
+  const snap = useMemo(() => resolveNextPrayer(new Date(), city), [city, day, hourSlot, tick]);
+  const remain =
+    snap && snap.remainMinutes <= 0 ? 'حان الوقت' : snap ? `بعد ${snap.remainLabel}` : '';
+  return (
+    <LinearGradient
+      accessibilityLabel={pulsePrayerA11y(snap)}
+      colors={['#0E2A24', '#173F35']}
+      end={{ x: 0.15, y: 1 }}
+      start={{ x: 0.9, y: 0 }}
+      style={styles.schoolPlaque}
+    >
+      <Text style={[styles.schoolEyebrow, { color: 'rgba(232,213,168,0.86)' }]}>الصلاة</Text>
+      <Text numberOfLines={1} style={[styles.schoolKicker, { color: '#FFF8EC' }]}>
+        {snap?.name || '—'}
+      </Text>
+      {snap?.clock ? (
+        <Text numberOfLines={1} style={[styles.schoolDays, { color: '#FFF8EC' }]}>
+          {snap.clock}
+        </Text>
+      ) : null}
+      {remain ? (
+        <Text numberOfLines={1} style={[styles.schoolCaption, { color: 'rgba(232,213,168,0.86)' }]}>
+          {remain}
+        </Text>
+      ) : null}
+    </LinearGradient>
+  );
+}
+
 function CountdownCard({ model }: { model: PulseLiveModel }) {
   const styles = usePulseStyles();
   const row = model.season.countdown;
@@ -273,10 +315,11 @@ export function PulseLiveBoard({
   const [clock, setClock] = useState(() => ({
     hourSlot: pulseHourSlot(),
     day: riyadhYmd(),
+    tick: Date.now(),
   }));
   useEffect(() => {
     const bump = () => {
-      setClock({ hourSlot: pulseHourSlot(), day: riyadhYmd() });
+      setClock({ hourSlot: pulseHourSlot(), day: riyadhYmd(), tick: Date.now() });
     };
     const id = setInterval(bump, 30 * 1000);
     const sub = AppState.addEventListener('change', (state) => {
@@ -332,6 +375,12 @@ export function PulseLiveBoard({
       {show.has('tiles') ? (
         <>
           <SchoolBreakCard city={model.weather?.placeLabel} day={clock.day} hourSlot={hourSlot} />
+          <PrayerCard
+            city={model.weather?.placeLabel}
+            day={clock.day}
+            hourSlot={hourSlot}
+            tick={clock.tick}
+          />
           <View style={styles.tiles}>
             <WeatherCard model={model} />
             <CountdownCard model={model} />
