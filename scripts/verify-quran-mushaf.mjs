@@ -67,10 +67,13 @@ assert(!reciterSrc.includes("require('../../assets"), 'التلاوة ليست �
 
 const app = readFileSync(join(root, 'App.tsx'), 'utf8');
 const home = readFileSync(join(root, 'src/screens/HomeScreen.tsx'), 'utf8');
+const board = readFileSync(join(root, 'src/components/PulseLiveBoard.tsx'), 'utf8');
 assert(app.includes('QuranScreen'), 'App يفتح شاشة المصحف');
 assert(app.includes("screen !== 'quran'"), 'شريط التبويب يُخفى في المصحف');
-assert(home.includes('onOpenQuran'), 'مربع المصحف من النبض');
-assert(home.includes('المصحف'), 'عنوان المربع: المصحف');
+assert(home.includes('onOpenQuran'), 'النبض يفتح المصحف');
+assert(board.includes('function QuranCard'), 'بلاطة المصحف في مربعات النبض');
+assert(board.includes('المصحف'), 'عنوان البلاطة: المصحف');
+assert(board.includes('onOpenQuran'), 'البلاطة تُضغط للفتح');
 
 if (process.exitCode) {
   console.error('quran mushaf FAILED');
