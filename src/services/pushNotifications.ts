@@ -204,6 +204,15 @@ export function formatFormalNotificationText(input: {
     };
   }
 
+  if (type === 'aid_opportunity' || type === 'family_aid' || type === 'aid') {
+    return {
+      typeLabel: 'حالة إنسانية',
+      subject: 'حالة إنسانية',
+      body: fallbackBody || 'توجد حالة إنسانية في العائلة — للمساهمة من التبرع.',
+      title: fallbackTitle || 'حالة إنسانية',
+    };
+  }
+
   if (
     type === 'branch_delegate_new_request' ||
     type === 'admin_new_request' ||
@@ -336,11 +345,7 @@ export function formatFormalNotificationFromPayload(payload: {
   });
 }
 
-let notificationHandlerInstalled = false;
-
 function ensureNotificationHandler() {
-  if (notificationHandlerInstalled) return;
-  notificationHandlerInstalled = true;
   try {
     Notifications.setNotificationHandler({
       handleNotification: async (notification) => {
@@ -367,11 +372,11 @@ function getProjectId() {
   return fromExpoConfig || fromEasConfig || fromManifest2 || EAS_PROJECT_ID;
 }
 
-async function ensureNotificationPermission(requestIfNeeded: boolean) {
+async function ensureNotificationPermission() {
   const current = await Notifications.getPermissionsAsync();
   let status = current.status;
 
-  if (status !== 'granted' && requestIfNeeded) {
+  if (status !== 'granted') {
     const requested = await Notifications.requestPermissionsAsync({
       ios: {
         allowAlert: true,
@@ -533,11 +538,7 @@ let lastRegisteredToken: string | null = null;
 let lastBoundPhone: string | null = null;
 
 export async function registerPushToken(source = 'direct'): Promise<RegisterPushTokenResult> {
-  try {
-    ensureNotificationHandler();
-  } catch {
-    // Native handler is optional; token registration can still proceed.
-  }
+  ensureNotificationHandler();
   if (registrationInFlight) {
     console.log('[PUSH] registerPushToken already in flight, awaiting existing call', { source });
     return registrationInFlight;
@@ -554,7 +555,7 @@ export async function registerPushToken(source = 'direct'): Promise<RegisterPush
       return { ok: false, reason: 'push_requires_physical_device' };
     }
 
-    const status = await ensureNotificationPermission(source !== 'launch_check');
+    const status = await ensureNotificationPermission();
     if (status !== 'granted') {
       await tracePush('permission_denied', {
         ok: false,
@@ -636,9 +637,6 @@ export async function registerPushToken(source = 'direct'): Promise<RegisterPush
 
   try {
     return await registrationInFlight;
-  } catch (error) {
-    logPushError('registerPushToken crashed', error);
-    return { ok: false, reason: 'registration_failed', error: errorMessage(error) };
   } finally {
     registrationInFlight = null;
   }
@@ -646,11 +644,7 @@ export async function registerPushToken(source = 'direct'): Promise<RegisterPush
 
 export function setupPushRegistration() {
   console.log('[PUSH] setupPushRegistration');
-  try {
-    ensureNotificationHandler();
-  } catch (error) {
-    console.warn('[PUSH] notification handler init failed; app continues', error);
-  }
+  ensureNotificationHandler();
 
   const runRegistration = (source: string) => {
     registerPushToken(source)
@@ -680,21 +674,12 @@ export function setupPushRegistration() {
       });
   };
 
-  // Do not request notification permission on first paint (review + launch crash).
-  // If the OS already granted, register in the background after a short delay.
-  const deferred = setTimeout(() => {
-    runRegistration('launch_check');
-  }, 2500);
+  runRegistration('mount');
 
-  let pushTokenSub: { remove: () => void } | null = null;
-  try {
-    pushTokenSub = Notifications.addPushTokenListener(() => {
-      console.log('[PUSH] native push token changed — re-registering');
-      runRegistration('push_token_listener');
-    });
-  } catch (error) {
-    console.warn('[PUSH] addPushTokenListener failed', error);
-  }
+  const pushTokenSub = Notifications.addPushTokenListener(() => {
+    console.log('[PUSH] native push token changed — re-registering');
+    runRegistration('push_token_listener');
+  });
 
   let lastAppState: AppStateStatus = AppState.currentState;
   const appStateSub = AppState.addEventListener('change', (nextState) => {
@@ -706,12 +691,7 @@ export function setupPushRegistration() {
   });
 
   return () => {
-    clearTimeout(deferred);
-    try {
-      pushTokenSub?.remove();
-    } catch {
-      // ignore
-    }
+    pushTokenSub.remove();
     appStateSub.remove();
   };
 }

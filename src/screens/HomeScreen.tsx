@@ -3,8 +3,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { DataState } from '../components/DataState';
 import { PersonPhoto } from '../components/PersonPhoto';
+import { PublishedAidOpportunityCard } from '../components/PublishedAidOpportunityCard';
 import { PulseLiveBoard } from '../components/PulseLiveBoard';
 import { SceneShell } from '../components/scene';
+import { loadPublishedAidRequests, type PublishedAidRequest } from '../services/aidRequest';
 import { loadPulseFamilyBoard } from '../services/pulseBoard';
 import { loadPulseWeather } from '../services/pulseWeather';
 import { speakArabic } from '../services/familySpeech';
@@ -111,6 +113,7 @@ export function HomeScreen({
   const [notices, setNotices] = useState<PulseBoardNotice[]>([]);
   const [delegates, setDelegates] = useState<PulseBoardNotice[]>([]);
   const [boardPosts, setBoardPosts] = useState<FamilyBoardPost[]>([]);
+  const [publishedAid, setPublishedAid] = useState<PublishedAidRequest[]>([]);
   const [greetings, setGreetings] = useState<RemembranceGreeting[]>([]);
   const [greetNote, setGreetNote] = useState('');
   const [sendingKey, setSendingKey] = useState<string | null>(null);
@@ -281,8 +284,33 @@ export function HomeScreen({
     };
   }, [loading]);
 
+  useEffect(() => {
+    let cancelled = false;
+    function loadAid() {
+      loadPublishedAidRequests()
+        .then((rows) => {
+          if (!cancelled) setPublishedAid(rows.slice(0, 3));
+        })
+        .catch((err) => {
+          if (__DEV__) {
+            console.warn('[pulse] published aid', err instanceof Error ? err.message : err);
+          }
+          if (!cancelled) setPublishedAid([]);
+        });
+    }
+    loadAid();
+    const id = setInterval(loadAid, 90 * 1000);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, [loading]);
+
   const refreshHome = () => {
     onRetry();
+    void loadPublishedAidRequests()
+      .then((rows) => setPublishedAid(rows.slice(0, 3)))
+      .catch(() => setPublishedAid([]));
   };
 
   return (
@@ -323,6 +351,29 @@ export function HomeScreen({
             parts={['presence']}
             tone="stage"
           />
+        ) : null}
+
+        {/* إضافة فقط عند وجود منشور — بلا تغيير شكل النبض */}
+        {!loading && publishedAid.length ? (
+          <View style={styles.aidBox}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={onOpenGiving}
+              style={({ pressed }) => [styles.aidHead, pressed && styles.pressed]}
+            >
+              <Text style={styles.aidTitle}>فرص مساعدة</Text>
+              <Text style={styles.aidGo}>تبرع</Text>
+            </Pressable>
+            <Text style={styles.aidSub}>بلا اسم — نوع الطلب والاحتياج فقط · عثيم أو سوا</Text>
+            {publishedAid.map((row) => (
+              <PublishedAidOpportunityCard
+                key={row.id}
+                compact
+                onOpenGiving={onOpenGiving}
+                row={row}
+              />
+            ))}
+          </View>
         ) : null}
 
         {remembrances.length ? (

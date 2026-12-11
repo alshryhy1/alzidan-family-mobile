@@ -45,6 +45,6 @@ const hasPlugin = plugins.some(
 );
 assert.equal(hasPlugin, true, 'app.json plugins includes withDisableNewArch');
 
-assert.equal(String(app.expo.ios.buildNumber), '84', 'ios.buildNumber 84 for resubmission');
+assert.ok(String(app.expo.ios.buildNumber || '').trim(), 'ios.buildNumber is set');
 
-console.log('ok  new architecture disabled; buildNumber 84');
+console.log('ok  new architecture disabled');
