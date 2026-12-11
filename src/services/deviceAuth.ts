@@ -201,7 +201,11 @@ export async function clearPhoneOnlyLegacySession() {
 }
 
 export async function hasBoundSessionPhone() {
-  return Boolean(await readBoundPhone());
+  try {
+    return Boolean(await readBoundPhone());
+  } catch {
+    return false;
+  }
 }
 
 export async function resumeTrustedDevice(): Promise<DeviceSession | null> {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ImageBackground, StyleSheet, Text, View } from 'react-native';
+import { AppState, ImageBackground, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { spacing, type ThemePalette } from '../theme';
@@ -18,8 +18,10 @@ import {
   type PulseAffinitySnap,
 } from '../utils/pulseAffinity';
 import type { OccasionMotif } from '../utils/pulseOccasionTheme';
-import { occasionMark, resolveOccasionTheme } from '../utils/pulseOccasionTheme';
-import { daysWord } from '../utils/pulseSeason';
+import { occasionMark, resolveOccasionTheme, resolveSchoolBreakTheme } from '../utils/pulseOccasionTheme';
+import { daysWord, riyadhYmd } from '../utils/pulseSeason';
+import { resolveSchoolPulse, schoolPulseA11y } from '../utils/pulseSchoolCalendar';
+import { pulsePrayerA11y, resolveNextPrayer } from '../utils/pulsePrayer';
 import {
   resolveWeatherSky,
   weatherSkyAssetKey,
@@ -61,6 +63,7 @@ type PulseLiveBoardProps = {
   notices?: PulseBoardNotice[];
   delegates?: PulseBoardNotice[];
   tone?: 'hero' | 'stage';
+  onOpenQuran?: () => void;
 };
 
 function presenceLabel(online: number | null) {
@@ -126,6 +129,118 @@ function occasionSource(motif: OccasionMotif) {
   if (motif === 'national_flag') return FLAG_SA;
   if (motif === 'ramadan') return SKY.nightClear;
   return null;
+}
+
+function QuranCard({ onPress }: { onPress: () => void }) {
+  const styles = usePulseStyles();
+  return (
+    <Pressable
+      accessibilityLabel="المصحف، 114 سورة كاملة بلا نت"
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.quranPress, pressed && styles.quranPressed]}
+    >
+      <LinearGradient
+        colors={['#1A3328', '#0C231E']}
+        end={{ x: 0.15, y: 1 }}
+        start={{ x: 0.9, y: 0 }}
+        style={styles.schoolPlaque}
+      >
+        <Text style={[styles.schoolEyebrow, { color: 'rgba(232,213,168,0.86)' }]}>المصحف</Text>
+        <Text numberOfLines={1} style={[styles.schoolKicker, { color: '#FFF8EC' }]}>
+          114 سورة
+        </Text>
+        <Text numberOfLines={1} style={[styles.schoolCaption, { color: 'rgba(232,213,168,0.86)' }]}>
+          كاملة بلا نت
+        </Text>
+        <Text numberOfLines={1} style={[styles.schoolDays, { color: '#FFF8EC' }]}>
+          اقرأ
+        </Text>
+      </LinearGradient>
+    </Pressable>
+  );
+}
+
+function SchoolBreakCard({
+  city,
+  day,
+  hourSlot,
+}: {
+  city?: string | null;
+  day: string;
+  hourSlot: number;
+}) {
+  const styles = usePulseStyles();
+  const snap = useMemo(() => resolveSchoolPulse(new Date(), city), [city, day, hourSlot]);
+  const theme = resolveSchoolBreakTheme(snap?.phase ?? 'school');
+  const kicker = snap?.kicker || 'الدراسة والعطل';
+  const caption = snap?.caption || '';
+  const days = snap?.daysLabel || '';
+  return (
+    <LinearGradient
+      accessibilityLabel={schoolPulseA11y(snap)}
+      colors={[theme.from, theme.to]}
+      end={{ x: 0.15, y: 1 }}
+      start={{ x: 0.9, y: 0 }}
+      style={styles.schoolPlaque}
+    >
+      <Text style={[styles.schoolEyebrow, { color: theme.muted }]}>الدراسة والعطل</Text>
+      <Text numberOfLines={2} style={[styles.schoolKicker, { color: theme.text }]}>
+        {kicker}
+      </Text>
+      {caption ? (
+        <Text numberOfLines={1} style={[styles.schoolCaption, { color: theme.muted }]}>
+          {caption}
+        </Text>
+      ) : null}
+      {days ? (
+        <Text numberOfLines={1} style={[styles.schoolDays, { color: theme.text }]}>
+          {days}
+        </Text>
+      ) : null}
+    </LinearGradient>
+  );
+}
+
+function PrayerCard({
+  city,
+  day,
+  hourSlot,
+  tick,
+}: {
+  city?: string | null;
+  day: string;
+  hourSlot: number;
+  tick: number;
+}) {
+  const styles = usePulseStyles();
+  const snap = useMemo(() => resolveNextPrayer(new Date(), city), [city, day, hourSlot, tick]);
+  const remain =
+    snap && snap.remainMinutes <= 0 ? 'حان الوقت' : snap ? `بعد ${snap.remainLabel}` : '';
+  return (
+    <LinearGradient
+      accessibilityLabel={pulsePrayerA11y(snap)}
+      colors={['#0E2A24', '#173F35']}
+      end={{ x: 0.15, y: 1 }}
+      start={{ x: 0.9, y: 0 }}
+      style={styles.schoolPlaque}
+    >
+      <Text style={[styles.schoolEyebrow, { color: 'rgba(232,213,168,0.86)' }]}>الصلاة</Text>
+      <Text numberOfLines={1} style={[styles.schoolKicker, { color: '#FFF8EC' }]}>
+        {snap?.name || '—'}
+      </Text>
+      {snap?.clock ? (
+        <Text numberOfLines={1} style={[styles.schoolDays, { color: '#FFF8EC' }]}>
+          {snap.clock}
+        </Text>
+      ) : null}
+      {remain ? (
+        <Text numberOfLines={1} style={[styles.schoolCaption, { color: 'rgba(232,213,168,0.86)' }]}>
+          {remain}
+        </Text>
+      ) : null}
+    </LinearGradient>
+  );
 }
 
 function CountdownCard({ model }: { model: PulseLiveModel }) {
@@ -224,17 +339,30 @@ export function PulseLiveBoard({
   notices = [],
   delegates = [],
   tone = 'hero',
+  onOpenQuran,
 }: PulseLiveBoardProps) {
   const p = useThemePalette();
   const styles = usePulseStyles();
   const show = useMemo(() => new Set(parts.length ? parts : ALL_PULSE_PARTS), [parts]);
-  const [hourSlot, setHourSlot] = useState(() => pulseHourSlot());
+  const [clock, setClock] = useState(() => ({
+    hourSlot: pulseHourSlot(),
+    day: riyadhYmd(),
+    tick: Date.now(),
+  }));
   useEffect(() => {
-    const id = setInterval(() => {
-      setHourSlot(pulseHourSlot());
-    }, 60 * 1000);
-    return () => clearInterval(id);
+    const bump = () => {
+      setClock({ hourSlot: pulseHourSlot(), day: riyadhYmd(), tick: Date.now() });
+    };
+    const id = setInterval(bump, 30 * 1000);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') bump();
+    });
+    return () => {
+      clearInterval(id);
+      sub.remove();
+    };
   }, []);
+  const hourSlot = clock.hourSlot;
   const ticker = useMemo(
     () => pickPulseTickerItems({ notices, delegates, now: Date.now() }),
     [notices, delegates, hourSlot],
@@ -267,6 +395,7 @@ export function PulseLiveBoard({
           <Text style={styles.presenceValue}>{presenceValue(online)}</Text>
         </LinearGradient>
       ) : null}
+      {onOpenQuran && show.has('presence') ? <QuranCard onPress={onOpenQuran} /> : null}
       {showStatCircles ? (
         <View style={styles.statCirclesBlock}>
           <StatCircleGroup title="المصاهرة" circles={affinityCircles} styles={styles} />
@@ -277,10 +406,19 @@ export function PulseLiveBoard({
         </View>
       ) : null}
       {show.has('tiles') ? (
-        <View style={styles.tiles}>
-          <WeatherCard model={model} />
-          <CountdownCard model={model} />
-        </View>
+        <>
+          <SchoolBreakCard city={model.weather?.placeLabel} day={clock.day} hourSlot={hourSlot} />
+          <PrayerCard
+            city={model.weather?.placeLabel}
+            day={clock.day}
+            hourSlot={hourSlot}
+            tick={clock.tick}
+          />
+          <View style={styles.tiles}>
+            <WeatherCard model={model} />
+            <CountdownCard model={model} />
+          </View>
+        </>
       ) : null}
       {show.has('notices') && tickerText ? (
         <LinearGradient
@@ -338,6 +476,51 @@ function pulseStyles(p: ThemePalette) {
       color: p.goldSoft,
       fontSize: 12,
       fontWeight: '800',
+      textAlign: 'center',
+      writingDirection: 'rtl',
+    },
+    quranPress: {
+      alignSelf: 'stretch',
+    },
+    quranPressed: {
+      opacity: 0.84,
+    },
+    schoolPlaque: {
+      alignItems: 'center',
+      alignSelf: 'stretch',
+      borderColor: 'rgba(196,163,90,0.72)',
+      borderRadius: 18,
+      borderWidth: 1,
+      gap: 4,
+      justifyContent: 'center',
+      minHeight: 108,
+      paddingHorizontal: 16,
+      paddingVertical: 16,
+    },
+    schoolEyebrow: {
+      fontSize: 12,
+      fontWeight: '800',
+      textAlign: 'center',
+      writingDirection: 'rtl',
+    },
+    schoolKicker: {
+      fontSize: 15,
+      fontWeight: '700',
+      lineHeight: 22,
+      textAlign: 'center',
+      writingDirection: 'rtl',
+    },
+    schoolCaption: {
+      fontSize: 13,
+      fontWeight: '700',
+      lineHeight: 20,
+      textAlign: 'center',
+      writingDirection: 'rtl',
+    },
+    schoolDays: {
+      fontSize: 28,
+      fontWeight: '800',
+      lineHeight: 34,
       textAlign: 'center',
       writingDirection: 'rtl',
     },

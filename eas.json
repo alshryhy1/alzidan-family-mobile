@@ -13,8 +13,12 @@
     },
     "production": {
       "autoIncrement": true,
+      "environment": "production",
       "ios": {
         "image": "latest"
+      },
+      "env": {
+        "EXPO_USE_PRECOMPILED_MODULES": "0"
       }
     }
   },

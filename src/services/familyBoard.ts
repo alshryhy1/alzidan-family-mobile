@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { insertPublicRowReturning, isSupabaseConfigured, selectPublicRows } from './supabase';
+import { supabaseAnonKey, supabaseUrl } from './supabaseConfig';
 import { notifyFamilyBoardPublished } from './eventOutboundNotify';
 import { canonicalizePhone } from '../utils/phone';
 
@@ -8,9 +9,6 @@ const LOCAL_KEY = 'alzidan_family_board_v1';
 const DELETED_KEY = 'alzidan_family_board_deleted_v1';
 const RSVP_KEY = 'alzidan_family_board_rsvp_v1';
 const TABLE = 'family_board_posts';
-
-const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 
 export type FamilyBoardKind = 'offer' | 'request';
 

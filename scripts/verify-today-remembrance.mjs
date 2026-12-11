@@ -70,6 +70,32 @@ const spaced = listTodayRemembrances({
 });
 assert(spaced[0]?.title === 'اليوم ميلاد ريان', `اسم بمسافات: ${spaced[0]?.title}`);
 
+const sister = {
+  id: 201,
+  branchKey: 'زيدان',
+  parentName: 'زيدان/فهد',
+  name: 'نورة',
+  gender: 'daughter',
+  birthDateHijri: hijriStamp,
+  isDeceased: false,
+};
+const hiddenPublic = listTodayRemembrances({ people: [sister], now, limit: 4 });
+assert(hiddenPublic.length === 0, 'العامة لا يرون ذكرى أنثى');
+const hiddenMale = listTodayRemembrances({
+  people: [sister],
+  viewer: { id: 9, branchKey: 'زيدان', name: 'فهد', parentName: 'زيدان', gender: 'son' },
+  now,
+  limit: 4,
+});
+assert(hiddenMale.length === 0, 'الذكر المسجّل لا يرى ذكرى أنثى على النبض');
+const shownFemale = listTodayRemembrances({
+  people: [sister],
+  viewer: { id: 8, branchKey: 'زيدان', name: 'سارة', parentName: 'زيدان', gender: 'daughter' },
+  now,
+  limit: 4,
+});
+assert(shownFemale.length === 1, 'الأنثى المسجّلة ترى ذكرى أنثى: ' + shownFemale.length);
+
 if (process.exitCode) {
   console.error('\ntoday remembrance smoke failed');
   process.exit(1);

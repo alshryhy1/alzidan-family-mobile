@@ -1,5 +1,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
 
+import { supabaseAnonKey, supabaseUrl } from './supabaseConfig';
+
 /** صوت حايلي من السيرفر. إذا تعذر، يرجع صوت الآيفون العربي. */
 
 type SpeechModule = typeof import('expo-speech');
@@ -90,8 +92,6 @@ function bytesToBase64(bytes: Uint8Array) {
 
 async function playHaili(line: string, ticket: number) {
   const audio = loadAudio();
-  const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
-  const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
   if (!audio || !supabaseUrl || !supabaseAnonKey) return false;
 
   const response = await fetch(`${supabaseUrl}/functions/v1/alzidan-haili-speak`, {

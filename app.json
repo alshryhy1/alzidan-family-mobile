@@ -2,14 +2,17 @@
   "expo": {
     "name": "عائلة مطلق الزيدان",
     "slug": "alzidan-family-mobile",
-    "version": "2.0.3",
+    "version": "2.0.6",
     "scheme": "com.alzidan.family2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
+    "newArchEnabled": false,
     "ios": {
       "bundleIdentifier": "com.alzidan.family2",
-      "buildNumber": "62",
+      "buildNumber": "88",
+      "newArchEnabled": false,
+      "deploymentTarget": "16.4",
       "infoPlist": {
         "NSFaceIDUsageDescription": "يُستخدم قفل الجهاز لفتح حسابك على هذا الآيفون. لا تُرسل صورة الوجه خارج جهازك.",
         "NSPhotoLibraryUsageDescription": "لإرفاق صورة أو فيديو مع مناسبة عائلية أو ذكرى.",
@@ -17,6 +20,7 @@
         "NSCameraUsageDescription": "لإرفاق صورة أو فيديو مع مناسبة عائلية أو ذكرى.",
         "NSLocationWhenInUseUsageDescription": "لتوقيت الصلاة في الودجت حسب موقعك. لا يُرسل الموقع خارج الجهاز.",
         "NSMicrophoneUsageDescription": "لإرفاق فيديو مع مناسبة عائلية أو ذكرى.",
+        "RCTNewArchEnabled": false,
         "ITSAppUsesNonExemptEncryption": false,
         "LSApplicationQueriesSchemes": [
           "whatsapp"
@@ -28,6 +32,7 @@
       "supportsTablet": true
     },
     "android": {
+      "newArchEnabled": false,
       "package": "com.alzidan.family2",
       "adaptiveIcon": {
         "backgroundColor": "#F5EDD6",
@@ -41,6 +46,7 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      "./plugins/withDisableNewArch",
       "expo-video",
       [
         "expo-notifications",
@@ -61,6 +67,8 @@
       "expo-audio"
     ],
     "extra": {
+      "supabaseUrl": "https://wbskjfdqpugnwvrykqcn.supabase.co",
+      "supabaseAnonKey": "sb_publishable_JhgwBIXhs6z4yBZOoE2EqA_UlzjzW9c",
       "eas": {
         "projectId": "8a6659eb-ef85-49b5-a8db-7b7be96b8c1f",
         "build": {

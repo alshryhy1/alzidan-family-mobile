@@ -83,9 +83,10 @@ export function listTodayRemembrances(input: {
   const limit = input.limit ?? 4;
   const rows: Array<TodayRemembrance & { rank: number }> = [];
 
+  const viewerSeesWomen = isPublicLineageHiddenPerson(viewer);
   for (const person of input.people) {
     if (!person || !Number(person.id)) continue;
-    if (isPublicLineageHiddenPerson(person)) continue;
+    if (!viewerSeesWomen && isPublicLineageHiddenPerson(person)) continue;
     const name = String(person.name || '').trim();
     if (!name) continue;
     const given = givenName(name);

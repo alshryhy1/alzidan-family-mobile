@@ -1,4 +1,5 @@
 import { selectPublicRows } from './supabase';
+import { supabaseAnonKey, supabaseUrl } from './supabaseConfig';
 
 const KEYS = {
   sadaqahUrl: 'sadaqah_jariyah_url',
@@ -99,8 +100,6 @@ type IntentionErr = {
 };
 
 export async function startSiteSupportPayment(amount: number) {
-  const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
-  const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
   if (!supabaseUrl || !supabaseAnonKey) {
     throw new Error('تعذر إتمام الدفع الآن. حاول مرة أخرى.');
   }

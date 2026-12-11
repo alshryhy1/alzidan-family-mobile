@@ -20,6 +20,11 @@ ENV['RCT_HERMES_V1_ENABLED'] ||= '0' if podfile_properties['expo.useHermesV1'] =
 # (e.g. EXPO_USE_PRECOMPILED_MODULES exported by EAS Build), so force-disable here before the default.
 ENV['EXPO_USE_PRECOMPILED_MODULES'] = '0' if podfile_properties['EXPO_USE_PRECOMPILED_MODULES'] == 'false'
 ENV['EXPO_USE_PRECOMPILED_MODULES'] ||= '1'
+# Expo 56 defaults New Architecture on; that path has crashed on latest iOS.
+# Force the old architecture at pod install even if RN/Expo later ignore app.json.
+if podfile_properties['newArchEnabled'] == 'false'
+  ENV['RCT_NEW_ARCH_ENABLED'] = '0'
+end
 platform :ios, podfile_properties['ios.deploymentTarget'] || '16.4'
 
 prepare_react_native_project!
@@ -64,12 +69,23 @@ target 'aaelhalzydan' do
       :ccache_enabled => ccache_enabled?(podfile_properties),
     )
 
-    # Official Expo fix: disable signing for every Pods resource bundle target.
-    installer.pods_project.targets.each do |target|
-      next unless target.respond_to?(:product_type) && target.product_type == 'com.apple.product-type.bundle'
+    # Xcode 27 hard-errors on pod/resource-bundle targets below iOS 15.
+    # react_native_post_install lifts library targets, but not resource bundles.
+    min_ios = (podfile_properties['ios.deploymentTarget'] || '16.4').to_f
+    xcode27_floor = 15.0
+    floor = [min_ios, xcode27_floor].max
 
+    installer.pods_project.targets.each do |target|
       target.build_configurations.each do |build_configuration|
-        build_configuration.build_settings['CODE_SIGNING_ALLOWED'] = 'NO'
+        current = build_configuration.build_settings['IPHONEOS_DEPLOYMENT_TARGET']
+        if current.nil? || current.to_f < floor
+          build_configuration.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = floor.to_s
+        end
+
+        # Official Expo fix: disable signing for every Pods resource bundle target.
+        if target.respond_to?(:product_type) && target.product_type == 'com.apple.product-type.bundle'
+          build_configuration.build_settings['CODE_SIGNING_ALLOWED'] = 'NO'
+        end
       end
     end
   end

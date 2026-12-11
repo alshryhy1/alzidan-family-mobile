@@ -17,15 +17,15 @@
     <key>CFBundlePackageType</key>
     <string>XPC!</string>
     <key>CFBundleShortVersionString</key>
-    <string>2.0.3</string>
+    <string>2.0.6</string>
     <key>CFBundleVersion</key>
-    <string>62</string>
+    <string>88</string>
     <key>NSExtension</key>
     <dict>
       <key>NSExtensionPointIdentifier</key>
       <string>com.apple.widgetkit-extension</string>
     </dict>
     <key>RCTNewArchEnabled</key>
-    <true/>
+    <false/>
   </dict>
 </plist>
