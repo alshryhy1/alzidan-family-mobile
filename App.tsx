@@ -24,6 +24,7 @@ import { PersonEncounterScreen } from './src/screens/PersonEncounterScreen';
 import { SpecialCardModal } from './src/components/SpecialCardModal';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 import { GivingScreen } from './src/screens/GivingScreen';
+import { QuranScreen } from './src/screens/QuranScreen';
 import { AidRequestScreen } from './src/screens/AidRequestScreen';
 import { FamilyBoardScreen } from './src/screens/FamilyBoardScreen';
 import { WomenAdminScreen } from './src/screens/WomenAdminScreen';
@@ -219,6 +220,7 @@ const APP_VIEW_PATH: Partial<Record<PublicScreen, string>> = {
   additions: 'app/mobile/additions',
   person: 'app/mobile/person',
   giving: 'app/mobile/giving',
+  quran: 'app/mobile/quran',
   familyBoard: 'app/mobile/family-board',
   womenAdmin: 'app/mobile/women-admin',
   familyAdmin: 'app/mobile/family-admin',
@@ -1020,6 +1022,8 @@ function AppChrome() {
             onOpenAidSubmit={() => openAidRequest('request', 'giving')}
           />
         );
+      case 'quran':
+        return <QuranScreen onBack={() => setScreen('home')} />;
       case 'aidRequest':
         return (
           <AidRequestScreen
@@ -1104,6 +1108,7 @@ function AppChrome() {
             onOpenPerson={(branchKey, treeChildId) => openPersonEncounter(branchKey, treeChildId, 'home')}
             onOpenEvent={(eventId) => goToScreen('events', { eventId })}
             onOpenFamilyBoard={() => goToScreen('familyBoard')}
+            onOpenQuran={() => goToScreen('quran')}
             onOpenGiving={() => openGiving('aid')}
             onOpenMyCard={
               memberTreeChildId != null && (memberBranchKey || encounterViewer?.branchKey)
@@ -1145,7 +1150,7 @@ function AppChrome() {
 
             <View style={styles.content}>{renderScreen()}</View>
 
-          {!specialCardVisible && remainingSpecialCards > 0 && legacyChrome && screen !== 'familyLab' && screen !== 'person' && screen !== 'giving' && screen !== 'familyBoard' && screen !== 'womenAdmin' && screen !== 'familyAdmin' && screen !== 'delegateInbox' && (
+          {!specialCardVisible && remainingSpecialCards > 0 && legacyChrome && screen !== 'familyLab' && screen !== 'person' && screen !== 'giving' && screen !== 'quran' && screen !== 'familyBoard' && screen !== 'womenAdmin' && screen !== 'familyAdmin' && screen !== 'delegateInbox' && (
             <Pressable style={styles.nextSpecialCardButton} onPress={showNextSpecialCard}>
               <Text style={styles.nextSpecialCardText}>
                 🎉 تبقى {remainingSpecialCards} بطاقات تهنئة - عرض التالية
@@ -1153,7 +1158,7 @@ function AppChrome() {
             </Pressable>
           )}
 
-          {legacyChrome && screen !== 'familyLab' && screen !== 'person' && screen !== 'giving' && screen !== 'familyBoard' && screen !== 'womenAdmin' && screen !== 'familyAdmin' && screen !== 'delegateInbox' ? (
+          {legacyChrome && screen !== 'familyLab' && screen !== 'person' && screen !== 'giving' && screen !== 'quran' && screen !== 'familyBoard' && screen !== 'womenAdmin' && screen !== 'familyAdmin' && screen !== 'delegateInbox' ? (
           <View style={styles.tabBar}>
             {tabs.map((tab) => {
               const tabScreen = screen === 'tree' ? 'branches' : screen;

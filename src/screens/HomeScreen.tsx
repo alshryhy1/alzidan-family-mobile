@@ -69,6 +69,7 @@ type HomeScreenProps = {
   sinceLastVisit?: SinceVisitItem[];
   onOpenSinceVisit?: (item: SinceVisitItem) => void;
   onOpenFamilyBoard?: () => void;
+  onOpenQuran?: () => void;
   /** فتح تبرع → فرص مساعدة للمساهمة (عثيم / سوا). */
   onOpenGiving?: () => void;
   events?: FamilyEvent[];
@@ -100,6 +101,7 @@ export function HomeScreen({
   sinceLastVisit = [],
   onOpenSinceVisit,
   onOpenFamilyBoard,
+  onOpenQuran,
   onOpenGiving,
   events = [],
   kinshipById,
@@ -351,6 +353,20 @@ export function HomeScreen({
             parts={['presence']}
             tone="stage"
           />
+        ) : null}
+
+        {onOpenQuran ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onOpenQuran}
+            style={({ pressed }) => [styles.quranBox, pressed && styles.pressed]}
+          >
+            <View style={styles.aidHead}>
+              <Text style={styles.aidTitle}>المصحف</Text>
+              <Text style={styles.aidGo}>اقرأ</Text>
+            </View>
+            <Text style={styles.aidSub}>114 سورة كاملة بلا نت · تلاوة العفاسي تُحمَّل مرة ثم تبقى</Text>
+          </Pressable>
         ) : null}
 
         {/* إضافة فقط عند وجود منشور — بلا تغيير شكل النبض */}
@@ -704,6 +720,14 @@ function homeStyles(p: ThemePalette) {
     writingDirection: 'rtl',
   },
   boardBox: {
+    backgroundColor: p.creamLift,
+    borderColor: 'rgba(196,163,90,0.45)',
+    borderRadius: 22,
+    borderWidth: 1,
+    gap: spacing.sm,
+    padding: spacing.md,
+  },
+  quranBox: {
     backgroundColor: p.creamLift,
     borderColor: 'rgba(196,163,90,0.45)',
     borderRadius: 22,

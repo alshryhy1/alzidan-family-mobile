@@ -62,7 +62,8 @@
     "verify:family-voice": "node scripts/verify-family-voice.mjs",
     "verify:app-store-gate": "node scripts/verify-app-store-gate.mjs",
     "verify:new-arch-off": "node scripts/verify-new-arch-off.mjs",
-    "verify:handover": "npm run verify:bug36 && npm run verify:news-expiry && npm run verify:home-ticker && npm run verify:tree-card && npm run verify:event-card && npm run verify:event-share && npm run verify:occasion-replies && npm run verify:notifications && npm run verify:push && npm run verify:tree-stats && npm run verify:person-encounter && npm run verify:maternal-kinship && npm run verify:pulse-season && npm run verify:pulse-school && npm run verify:pulse-prayer && npm run verify:pulse-rsvp-today && npm run verify:pulse-affinity && npm run verify:today-remembrance && npm run verify:remembrance-share && npm run verify:app-store-gate && npm run verify:new-arch-off && npx tsc --noEmit"
+    "verify:quran": "node scripts/verify-quran-mushaf.mjs",
+    "verify:handover": "npm run verify:bug36 && npm run verify:news-expiry && npm run verify:home-ticker && npm run verify:tree-card && npm run verify:event-card && npm run verify:event-share && npm run verify:occasion-replies && npm run verify:notifications && npm run verify:push && npm run verify:tree-stats && npm run verify:person-encounter && npm run verify:maternal-kinship && npm run verify:pulse-season && npm run verify:pulse-school && npm run verify:pulse-prayer && npm run verify:pulse-rsvp-today && npm run verify:pulse-affinity && npm run verify:today-remembrance && npm run verify:remembrance-share && npm run verify:app-store-gate && npm run verify:new-arch-off && npm run verify:quran && npx tsc --noEmit"
   },
   "private": true
 }
