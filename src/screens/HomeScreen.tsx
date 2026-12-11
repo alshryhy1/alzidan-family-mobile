@@ -580,7 +580,6 @@ export function HomeScreen({
               season,
             }}
             notices={notices}
-            onOpenQuran={onOpenQuran}
             parts={['affinity', 'tiles', 'notices']}
             tone="stage"
           />

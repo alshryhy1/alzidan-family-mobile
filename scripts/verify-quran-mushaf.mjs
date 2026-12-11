@@ -74,6 +74,14 @@ assert(home.includes('onOpenQuran'), 'النبض يفتح المصحف');
 assert(board.includes('function QuranCard'), 'بلاطة المصحف في مربعات النبض');
 assert(board.includes('المصحف'), 'عنوان البلاطة: المصحف');
 assert(board.includes('onOpenQuran'), 'البلاطة تُضغط للفتح');
+assert(
+  board.includes("onOpenQuran && show.has('presence')"),
+  'البلاطة مرة واحدة تحت المتواجدين لا في مربعين',
+);
+assert(
+  [...home.matchAll(/onOpenQuran=\{onOpenQuran\}/g)].length === 1,
+  'النبض يمرر المصحف للوحة الحضور فقط',
+);
 
 const quranScreen = readFileSync(join(root, 'src/screens/QuranScreen.tsx'), 'utf8');
 assert(quranScreen.includes('رجوع للنبض'), 'زر خروج للنبض من المصحف');
