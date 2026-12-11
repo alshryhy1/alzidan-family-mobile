@@ -3,13 +3,19 @@ import { BackHandler, Pressable, Text, TextInput, View } from 'react-native';
 
 import { SceneShell } from '../components/scene';
 import {
+  DEFAULT_QURAN_RECITER_ID,
   downloadReciterSurah,
+  loadQuranReciterId,
   pauseReciter,
   playReciterSurah,
-  QURAN_RECITER_NAME,
+  QURAN_RECITERS,
   reciterIsDownloaded,
+  reciterName,
+  reciterPlayingId,
   reciterPlayingSurah,
+  saveQuranReciterId,
   stopReciter,
+  type QuranReciterId,
 } from '../services/quranReciter';
 import { loadQuranBookmark, saveQuranBookmark, type QuranBookmark } from '../services/quranBookmark';
 import { spacing, typography, type ThemePalette } from '../theme';
@@ -40,11 +46,13 @@ export function QuranScreen({ onBack }: QuranScreenProps) {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [note, setNote] = useState('');
+  const [reciterId, setReciterId] = useState<QuranReciterId>(DEFAULT_QURAN_RECITER_ID);
 
   const rows = useMemo(() => filterQuranSurahs(query), [query]);
 
   useEffect(() => {
     void loadQuranBookmark().then(setBookmark);
+    void loadQuranReciterId().then(setReciterId);
     return () => {
       stopReciter();
     };
@@ -59,14 +67,14 @@ export function QuranScreen({ onBack }: QuranScreenProps) {
       return;
     }
     let cancelled = false;
-    void reciterIsDownloaded(open.n).then((ready) => {
+    void reciterIsDownloaded(open.n, reciterId).then((ready) => {
       if (!cancelled) setDownloaded(ready);
     });
-    setPlaying(reciterPlayingSurah() === open.n);
+    setPlaying(reciterPlayingSurah() === open.n && reciterPlayingId() === reciterId);
     return () => {
       cancelled = true;
     };
-  }, [open?.n]);
+  }, [open?.n, reciterId]);
 
   const openSurah = (n: number, ayah = 1) => {
     const row = quranSurah(n);
@@ -79,7 +87,7 @@ export function QuranScreen({ onBack }: QuranScreenProps) {
   const reciterAction = async () => {
     if (!open || busy) return;
     setNote('');
-    if (playing && reciterPlayingSurah() === open.n) {
+    if (playing && reciterPlayingSurah() === open.n && reciterPlayingId() === reciterId) {
       pauseReciter();
       setPlaying(false);
       return;
@@ -88,10 +96,10 @@ export function QuranScreen({ onBack }: QuranScreenProps) {
     try {
       if (!downloaded) {
         setProgress(0);
-        await downloadReciterSurah(open.n, setProgress);
+        await downloadReciterSurah(open.n, setProgress, reciterId);
         setDownloaded(true);
       }
-      await playReciterSurah(open.n);
+      await playReciterSurah(open.n, reciterId);
       setPlaying(true);
     } catch (error) {
       setNote(error instanceof Error ? error.message : 'تعذر تشغيل التلاوة.');
@@ -136,9 +144,19 @@ export function QuranScreen({ onBack }: QuranScreenProps) {
     return 'حمّل التلاوة';
   };
 
+  const pickReciter = (id: QuranReciterId) => {
+    if (id === reciterId) return;
+    stopReciter();
+    setPlaying(false);
+    setProgress(0);
+    setNote('');
+    setReciterId(id);
+    void saveQuranReciterId(id);
+  };
+
   const title = open ? quranSurahLabel(open.n) : 'المصحف الشريف';
   const subtitle = open
-    ? `${ayahCountLabel(open.ayahs.length)} · ${QURAN_RECITER_NAME}`
+    ? `${ayahCountLabel(open.ayahs.length)} · ${reciterName(reciterId)}`
     : '114 سورة · النص كامل بلا نت';
 
   return (
@@ -170,9 +188,29 @@ export function QuranScreen({ onBack }: QuranScreenProps) {
           >
             <Text style={styles.exitBarText}>رجوع للنبض</Text>
           </Pressable>
+          <View style={styles.reciterPick}>
+            {QURAN_RECITERS.map((row) => {
+              const active = row.id === reciterId;
+              return (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  key={row.id}
+                  onPress={() => pickReciter(row.id)}
+                  style={({ pressed }) => [
+                    styles.reciterChip,
+                    active && styles.reciterChipOn,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={[styles.reciterChipText, active && styles.reciterChipTextOn]}>{row.name}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
           <View style={styles.reciterBar}>
             <View style={styles.reciterText}>
-              <Text style={styles.reciterName}>{QURAN_RECITER_NAME}</Text>
+              <Text style={styles.reciterName}>{reciterName(reciterId)}</Text>
               <Text style={styles.reciterHint}>
                 {downloaded ? 'محفوظة على الجهاز · تُقرأ بلا نت' : 'مرة واحدة ثم تبقى على الجهاز'}
               </Text>
@@ -403,6 +441,35 @@ function quranStyles(p: ThemePalette) {
       fontSize: 12,
       fontWeight: '800' as const,
       writingDirection: 'rtl' as const,
+    },
+    reciterPick: {
+      flexDirection: 'row-reverse' as const,
+      gap: spacing.sm,
+    },
+    reciterChip: {
+      backgroundColor: p.creamLift,
+      borderColor: 'rgba(196,163,90,0.35)',
+      borderRadius: 14,
+      borderWidth: 1,
+      flex: 1,
+      minHeight: 44,
+      justifyContent: 'center' as const,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: 10,
+    },
+    reciterChipOn: {
+      backgroundColor: p.green,
+      borderColor: p.green,
+    },
+    reciterChipText: {
+      color: p.green,
+      fontSize: 13,
+      fontWeight: '800' as const,
+      textAlign: 'center' as const,
+      writingDirection: 'rtl' as const,
+    },
+    reciterChipTextOn: {
+      color: p.creamLift,
     },
     reciterBar: {
       alignItems: 'center' as const,

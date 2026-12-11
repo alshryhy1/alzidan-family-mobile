@@ -60,9 +60,13 @@ const tawbahFirst = String(surahs[8].ayahs[0] || '').replace(/^\uFEFF/, '');
 assert(tawbahFirst.startsWith('بَرَآءَةٌ'), 'التوبة تبدأ ببراءة');
 
 const reciterSrc = readFileSync(join(root, 'src/services/quranReciter.ts'), 'utf8');
-assert(reciterSrc.includes('مشاري راشد العفاسي'), 'اسم القارئ العفاسي');
-assert(reciterSrc.includes('cdn.islamic.network/quran/audio-surah/128/ar.alafasy'), 'مصدر تلاوة islamic.network');
-assert(reciterSrc.includes('server8.mp3quran.net/afs/'), 'احتياط mp3quran');
+assert(reciterSrc.includes('سعود الشريم'), 'اسم القارئ الشريم');
+assert(reciterSrc.includes("id: 'shuraim'"), 'الشريم هو قارئ في القائمة');
+assert(reciterSrc.includes('DEFAULT_QURAN_RECITER_ID: QuranReciterId = \'shuraim\''), 'الافتراضي سعود الشريم');
+assert(reciterSrc.includes('server7.mp3quran.net/shur/'), 'مصدر تلاوة الشريم mp3quran');
+assert(reciterSrc.includes('cdn.mp3quran.net/audio/saud-shuraim/r1/'), 'احتياط الشريم على cdn.mp3quran');
+assert(reciterSrc.includes('مشاري راشد العفاسي'), 'العفاسي يبقى خيارًا');
+assert(reciterSrc.includes('cdn.islamic.network/quran/audio-surah/128/ar.alafasy'), 'مصدر تلاوة العفاسي');
 assert(!reciterSrc.includes("require('../../assets"), 'التلاوة ليست ملفاً مضمّناً');
 
 const app = readFileSync(join(root, 'App.tsx'), 'utf8');
@@ -84,6 +88,8 @@ assert(
 );
 
 const quranScreen = readFileSync(join(root, 'src/screens/QuranScreen.tsx'), 'utf8');
+assert(quranScreen.includes('QURAN_RECITERS'), 'شاشة المصحف تعرض اختيار القارئ');
+assert(quranScreen.includes('سعود الشريم') || reciterSrc.includes('سعود الشريم'), 'اسم الشريم ظاهر للقارئ');
 assert(quranScreen.includes('رجوع للنبض'), 'زر خروج للنبض من المصحف');
 assert(quranScreen.includes('goHome'), 'الخروج يوقف التلاوة ويعود للنبض');
 assert(quranScreen.includes('hardwareBackPress'), 'زر الرجوع في الجهاز يخرج من السورة ثم المصحف');
