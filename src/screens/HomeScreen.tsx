@@ -15,13 +15,25 @@ import type { PulseBoardNotice } from '../utils/pulseNotices';
 import type { PulseWeatherSnap } from '../utils/pulseFocus';
 import { occasionRelationLabel, rankHomeOccasions } from '../utils/personEncounter';
 import { phonesMatch } from '../utils/phone';
-import { hijriToday, listTodayRemembrances } from '../utils/todayRemembrance';
+import { hijriToday, listTodayRemembrances, type TodayRemembrance } from '../utils/todayRemembrance';
 import {
   loadRemembranceGreetings,
   remembranceGreeterLine,
   sendRemembranceGreeting,
   type RemembranceGreeting,
 } from '../services/remembranceGreetings';
+import { loadOccasionRsvpYes } from '../services/occasionRsvpYes';
+import {
+  formatRsvpYesNames,
+  listTodayRsvpOccasions,
+  occasionHeadline,
+  rsvpYesCountLabel,
+  type OccasionRsvpYes,
+} from '../utils/pulseTodayRsvp';
+import {
+  remembranceShareLabel,
+  shareRemembranceToWhatsApp,
+} from '../utils/remembranceShareCard';
 import {
   familyBoardCategoryLabel,
   familyBoardKindLabel,
@@ -55,6 +67,8 @@ type HomeScreenProps = {
   sinceLastVisit?: SinceVisitItem[];
   onOpenSinceVisit?: (item: SinceVisitItem) => void;
   onOpenFamilyBoard?: () => void;
+  /** فتح تبرع → فرص مساعدة للمساهمة (عثيم / سوا). */
+  onOpenGiving?: () => void;
   events?: FamilyEvent[];
   kinshipById?: Record<number, string>;
   onOpenEvent?: (eventId: string) => void;
@@ -84,6 +98,7 @@ export function HomeScreen({
   sinceLastVisit = [],
   onOpenSinceVisit,
   onOpenFamilyBoard,
+  onOpenGiving,
   events = [],
   kinshipById,
   onOpenEvent,
@@ -99,6 +114,8 @@ export function HomeScreen({
   const [greetings, setGreetings] = useState<RemembranceGreeting[]>([]);
   const [greetNote, setGreetNote] = useState('');
   const [sendingKey, setSendingKey] = useState<string | null>(null);
+  const [sharingKey, setSharingKey] = useState<string | null>(null);
+  const [rsvpYes, setRsvpYes] = useState<Record<string, OccasionRsvpYes>>({});
   const [clock, setClock] = useState(() => Date.now());
 
   const loggedIn = Boolean(String(memberGreeting || '').trim());
@@ -122,6 +139,11 @@ export function HomeScreen({
     () => rankHomeOccasions(events, memberBranchKey).slice(0, 3),
     [events, memberBranchKey],
   );
+  const todayRsvp = useMemo(
+    () => listTodayRsvpOccasions(events, new Date(clock)),
+    [events, clock],
+  );
+  const todayRsvpIds = todayRsvp.map((event) => String(event.id)).join(',');
   const todayKey = useMemo(() => hijriToday(new Date(clock)).key, [clock]);
   const remembrances = useMemo(
     () =>
@@ -152,6 +174,38 @@ export function HomeScreen({
       cancelled = true;
     };
   }, [todayKey]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const ids = todayRsvpIds ? todayRsvpIds.split(',').filter(Boolean) : [];
+    if (!ids.length) {
+      setRsvpYes({});
+      return undefined;
+    }
+    loadOccasionRsvpYes(ids, memberPhone)
+      .then((rows) => {
+        if (!cancelled) setRsvpYes(rows);
+      })
+      .catch(() => {
+        if (!cancelled) setRsvpYes({});
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [todayRsvpIds, memberPhone]);
+
+  async function shareRemembrance(row: TodayRemembrance) {
+    const key = `${row.personId}:${row.kind}`;
+    setSharingKey(key);
+    setGreetNote('');
+    try {
+      await shareRemembranceToWhatsApp(row);
+    } catch (error) {
+      setGreetNote(error instanceof Error ? error.message : 'تعذر فتح واتساب الآن.');
+    } finally {
+      setSharingKey(null);
+    }
+  }
 
   async function sendGreeting(personId: number, kind: 'birth' | 'death', phrase: string) {
     const key = `${personId}:${kind}`;
@@ -227,6 +281,10 @@ export function HomeScreen({
     };
   }, [loading]);
 
+  const refreshHome = () => {
+    onRetry();
+  };
+
   return (
     <SceneShell
       english="FAMILY PULSE"
@@ -246,7 +304,7 @@ export function HomeScreen({
           </Text>
         </View>
       }
-      onRefresh={onRetry}
+      onRefresh={refreshHome}
       refreshing={loading}
       title="أهلاً بك بين أهلك"
       variant="pulse"
@@ -254,7 +312,8 @@ export function HomeScreen({
       <DataState error={error} loading={loading} onRetry={onRetry} />
 
       <View style={styles.creamStage}>
-        {!loading && !error ? (
+        {/* النبض يبقى ظاهراً حتى لو فشل تحميل عام — لا نخفي نص المتواجدين/الجو/الشريط */}
+        {!loading ? (
           <PulseLiveBoard
             model={{
               online: pulseOnline,
@@ -295,21 +354,58 @@ export function HomeScreen({
                     {greeters ? <Text style={styles.sinceItemSub}>{greeters}</Text> : null}
                   </Pressable>
                   {self ? null : (
-                    <Pressable
-                      accessibilityRole="button"
-                      disabled={mine || sendingKey === rowKey}
-                      onPress={() => sendGreeting(row.personId, row.kind, row.phrase)}
-                      style={({ pressed }) => [styles.rememberBtn, mine && styles.rememberBtnOn, pressed && styles.pressed]}
-                    >
-                      <Text style={[styles.rememberBtnText, mine && styles.rememberBtnTextOn]}>
-                        {mine ? 'وصلت' : sendingKey === rowKey ? '...' : row.phrase}
-                      </Text>
-                    </Pressable>
+                    <View style={styles.rememberActions}>
+                      <Pressable
+                        accessibilityRole="button"
+                        disabled={mine || sendingKey === rowKey}
+                        onPress={() => sendGreeting(row.personId, row.kind, row.phrase)}
+                        style={({ pressed }) => [styles.rememberBtn, mine && styles.rememberBtnOn, pressed && styles.pressed]}
+                      >
+                        <Text style={[styles.rememberBtnText, mine && styles.rememberBtnTextOn]}>
+                          {mine ? 'وصلت' : sendingKey === rowKey ? '...' : row.phrase}
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        disabled={sharingKey === rowKey}
+                        onPress={() => void shareRemembrance(row)}
+                        style={({ pressed }) => [styles.rememberBtn, pressed && styles.pressed]}
+                      >
+                        <Text style={styles.rememberBtnText}>
+                          {sharingKey === rowKey ? '...' : remembranceShareLabel(row.kind)}
+                        </Text>
+                      </Pressable>
+                    </View>
                   )}
                 </View>
               );
             })}
             {greetNote ? <Text style={styles.sinceItemSub}>{greetNote}</Text> : null}
+          </View>
+        ) : null}
+
+        {todayRsvp.length ? (
+          <View style={styles.sinceBox}>
+            <Text style={styles.sinceTitle}>حاضرون اليوم</Text>
+            {todayRsvp.map((event) => {
+              const digest = rsvpYes[String(event.id)] || { names: [], count: 0 };
+              const names = formatRsvpYesNames(digest.names);
+              return (
+                <Pressable
+                  key={event.id}
+                  accessibilityRole="button"
+                  onPress={() => onOpenEvent?.(event.id)}
+                  style={({ pressed }) => [styles.sinceRow, pressed && styles.pressed]}
+                >
+                  <View style={styles.sinceText}>
+                    <Text style={styles.sinceItemTitle}>{occasionHeadline(event)}</Text>
+                    <Text style={styles.sinceItemSub}>{rsvpYesCountLabel(digest.count)}</Text>
+                    {names ? <Text style={styles.sinceItemSub}>{names}</Text> : null}
+                  </View>
+                  <Text style={styles.sinceGo}>{digest.count > 0 ? 'عرض' : 'قل حاضر'}</Text>
+                </Pressable>
+              );
+            })}
           </View>
         ) : null}
 
@@ -411,7 +507,7 @@ export function HomeScreen({
           </Pressable>
         </View>
 
-        {!loading && !error ? (
+        {!loading ? (
           <PulseLiveBoard
             affinity={
               affinityStats
@@ -522,6 +618,10 @@ function homeStyles(p: ThemePalette) {
     textAlign: 'right',
     writingDirection: 'rtl',
   },
+  rememberActions: {
+    alignItems: 'stretch',
+    gap: 6,
+  },
   rememberBtn: {
     backgroundColor: 'rgba(196,163,90,0.18)',
     borderRadius: 12,
@@ -559,6 +659,40 @@ function homeStyles(p: ThemePalette) {
     borderWidth: 1,
     gap: spacing.sm,
     padding: spacing.md,
+  },
+  aidBox: {
+    backgroundColor: p.creamLift,
+    borderColor: 'rgba(37, 92, 77, 0.28)',
+    borderRadius: 22,
+    borderWidth: 1,
+    gap: spacing.sm,
+    padding: spacing.md,
+  },
+  aidHead: {
+    alignItems: 'center',
+    flexDirection: 'row-reverse',
+    justifyContent: 'space-between',
+  },
+  aidTitle: {
+    color: p.green,
+    fontSize: 18,
+    fontWeight: '800',
+    textAlign: 'right',
+    writingDirection: 'rtl',
+  },
+  aidGo: {
+    color: p.gold,
+    fontSize: 13,
+    fontWeight: '800',
+    writingDirection: 'rtl',
+  },
+  aidSub: {
+    color: p.textMuted,
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: -4,
+    textAlign: 'right',
+    writingDirection: 'rtl',
   },
   boardHead: {
     alignItems: 'center',
