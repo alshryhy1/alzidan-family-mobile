@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ImageBackground, StyleSheet, Text, View } from 'react-native';
+import { ImageBackground, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { spacing, type ThemePalette } from '../theme';
@@ -62,6 +62,7 @@ type PulseLiveBoardProps = {
   notices?: PulseBoardNotice[];
   delegates?: PulseBoardNotice[];
   tone?: 'hero' | 'stage';
+  onOpenQuran?: () => void;
 };
 
 function presenceLabel(online: number | null) {
@@ -127,6 +128,36 @@ function occasionSource(motif: OccasionMotif) {
   if (motif === 'national_flag') return FLAG_SA;
   if (motif === 'ramadan') return SKY.nightClear;
   return null;
+}
+
+function QuranCard({ onPress }: { onPress: () => void }) {
+  const styles = usePulseStyles();
+  return (
+    <Pressable
+      accessibilityLabel="المصحف، 114 سورة كاملة بلا نت"
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.quranPress, pressed && styles.quranPressed]}
+    >
+      <LinearGradient
+        colors={['#1A3328', '#0C231E']}
+        end={{ x: 0.15, y: 1 }}
+        start={{ x: 0.9, y: 0 }}
+        style={styles.schoolPlaque}
+      >
+        <Text style={[styles.schoolEyebrow, { color: 'rgba(232,213,168,0.86)' }]}>المصحف</Text>
+        <Text numberOfLines={1} style={[styles.schoolKicker, { color: '#FFF8EC' }]}>
+          114 سورة
+        </Text>
+        <Text numberOfLines={1} style={[styles.schoolKicker, { color: 'rgba(232,213,168,0.86)' }]}>
+          كاملة بلا نت
+        </Text>
+        <Text numberOfLines={1} style={[styles.schoolDays, { color: '#FFF8EC' }]}>
+          اقرأ
+        </Text>
+      </LinearGradient>
+    </Pressable>
+  );
 }
 
 function SchoolBreakCard({
@@ -258,6 +289,7 @@ export function PulseLiveBoard({
   notices = [],
   delegates = [],
   tone = 'hero',
+  onOpenQuran,
 }: PulseLiveBoardProps) {
   const p = useThemePalette();
   const styles = usePulseStyles();
@@ -312,6 +344,7 @@ export function PulseLiveBoard({
       ) : null}
       {show.has('tiles') ? (
         <>
+          {onOpenQuran ? <QuranCard onPress={onOpenQuran} /> : null}
           <SchoolBreakCard city={model.weather?.placeLabel} hourSlot={hourSlot} />
           <View style={styles.tiles}>
             <WeatherCard model={model} />
@@ -377,6 +410,12 @@ function pulseStyles(p: ThemePalette) {
       fontWeight: '800',
       textAlign: 'center',
       writingDirection: 'rtl',
+    },
+    quranPress: {
+      alignSelf: 'stretch',
+    },
+    quranPressed: {
+      opacity: 0.84,
     },
     schoolPlaque: {
       alignItems: 'center',

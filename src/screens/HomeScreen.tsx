@@ -55,6 +55,7 @@ type HomeScreenProps = {
   sinceLastVisit?: SinceVisitItem[];
   onOpenSinceVisit?: (item: SinceVisitItem) => void;
   onOpenFamilyBoard?: () => void;
+  onOpenQuran?: () => void;
   events?: FamilyEvent[];
   kinshipById?: Record<number, string>;
   onOpenEvent?: (eventId: string) => void;
@@ -84,6 +85,7 @@ export function HomeScreen({
   sinceLastVisit = [],
   onOpenSinceVisit,
   onOpenFamilyBoard,
+  onOpenQuran,
   events = [],
   kinshipById,
   onOpenEvent,
@@ -430,6 +432,7 @@ export function HomeScreen({
               season,
             }}
             notices={notices}
+            onOpenQuran={onOpenQuran}
             parts={['affinity', 'tiles', 'notices']}
             tone="stage"
           />
