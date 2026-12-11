@@ -6,7 +6,7 @@
 insert into public.site_settings (key, value)
 values
   ('app_ios_min_version', '2.0.6'),
-  ('app_ios_min_build', '87'),
+  ('app_ios_min_build', '88'),
   ('app_store_url', 'https://apps.apple.com/sa/app/id6797335229')
 on conflict (key) do update
   set value = excluded.value;
