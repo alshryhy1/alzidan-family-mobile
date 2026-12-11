@@ -1,0 +1,448 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, Text, TextInput, View } from 'react-native';
+
+import { SceneShell } from '../components/scene';
+import {
+  downloadReciterSurah,
+  pauseReciter,
+  playReciterSurah,
+  QURAN_RECITER_NAME,
+  reciterIsDownloaded,
+  reciterPlayingSurah,
+  stopReciter,
+} from '../services/quranReciter';
+import { loadQuranBookmark, saveQuranBookmark, type QuranBookmark } from '../services/quranBookmark';
+import { spacing, typography, type ThemePalette } from '../theme';
+import { useThemePalette } from '../theme/ThemeContext';
+import { useThemedStyles } from '../theme/useThemedStyles';
+import {
+  ayahCountLabel,
+  BISMILLAH,
+  filterQuranSurahs,
+  quranSurah,
+  quranSurahLabel,
+  showsBismillah,
+  type QuranSurah,
+} from '../utils/quranMushaf';
+
+type QuranScreenProps = {
+  onBack: () => void;
+};
+
+export function QuranScreen({ onBack }: QuranScreenProps) {
+  const p = useThemePalette();
+  const styles = useThemedStyles(quranStyles);
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState<QuranSurah | null>(null);
+  const [bookmark, setBookmark] = useState<QuranBookmark | null>(null);
+  const [downloaded, setDownloaded] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [note, setNote] = useState('');
+
+  const rows = useMemo(() => filterQuranSurahs(query), [query]);
+
+  useEffect(() => {
+    void loadQuranBookmark().then(setBookmark);
+    return () => {
+      stopReciter();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!open) {
+      setDownloaded(false);
+      setPlaying(false);
+      setProgress(0);
+      setNote('');
+      return;
+    }
+    let cancelled = false;
+    void reciterIsDownloaded(open.n).then((ready) => {
+      if (!cancelled) setDownloaded(ready);
+    });
+    setPlaying(reciterPlayingSurah() === open.n);
+    return () => {
+      cancelled = true;
+    };
+  }, [open?.n]);
+
+  const openSurah = (n: number, ayah = 1) => {
+    const row = quranSurah(n);
+    if (!row) return;
+    setOpen(row);
+    setQuery('');
+    void saveQuranBookmark(n, ayah).then(setBookmark);
+  };
+
+  const reciterAction = async () => {
+    if (!open || busy) return;
+    setNote('');
+    if (playing && reciterPlayingSurah() === open.n) {
+      pauseReciter();
+      setPlaying(false);
+      return;
+    }
+    setBusy(true);
+    try {
+      if (!downloaded) {
+        setProgress(0);
+        await downloadReciterSurah(open.n, setProgress);
+        setDownloaded(true);
+      }
+      await playReciterSurah(open.n);
+      setPlaying(true);
+    } catch (error) {
+      setNote(error instanceof Error ? error.message : 'تعذر تشغيل التلاوة.');
+      setPlaying(false);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const reciterLabel = () => {
+    if (busy && !downloaded) {
+      const pct = Math.round(progress * 100);
+      return pct > 0 ? `جاري التحميل ${pct}٪` : 'جاري التحميل...';
+    }
+    if (busy) return 'جاري التشغيل...';
+    if (playing) return 'إيقاف';
+    if (downloaded) return 'استمع';
+    return 'حمّل التلاوة';
+  };
+
+  const title = open ? quranSurahLabel(open.n) : 'المصحف الشريف';
+  const subtitle = open
+    ? `${ayahCountLabel(open.ayahs.length)} · ${QURAN_RECITER_NAME}`
+    : '114 سورة · النص كامل بلا نت';
+
+  return (
+    <SceneShell
+      english="QURAN"
+      eyebrow={open ? `سورة ${open.n}` : 'كتاب الله'}
+      heroLead={
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            if (open) {
+              stopReciter();
+              setPlaying(false);
+              setOpen(null);
+              return;
+            }
+            onBack();
+          }}
+        >
+          <Text style={styles.back}>{open ? 'السور' : 'رجوع للنبض'}</Text>
+        </Pressable>
+      }
+      subtitle={subtitle}
+      title={title}
+      variant="archive"
+    >
+      {open ? (
+        <View style={styles.stage}>
+          <View style={styles.reciterBar}>
+            <View style={styles.reciterText}>
+              <Text style={styles.reciterName}>{QURAN_RECITER_NAME}</Text>
+              <Text style={styles.reciterHint}>
+                {downloaded ? 'محفوظة على الجهاز · تُقرأ بلا نت' : 'مرة واحدة ثم تبقى على الجهاز'}
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              disabled={busy}
+              onPress={() => void reciterAction()}
+              style={({ pressed }) => [styles.reciterBtn, pressed && styles.pressed, busy && styles.busy]}
+            >
+              <Text style={styles.reciterBtnText}>{reciterLabel()}</Text>
+            </Pressable>
+          </View>
+          {note ? <Text style={styles.note}>{note}</Text> : null}
+
+          <View style={styles.navRow}>
+            <Pressable
+              accessibilityRole="button"
+              disabled={open.n <= 1}
+              onPress={() => openSurah(open.n - 1)}
+              style={({ pressed }) => [styles.navBtn, open.n <= 1 && styles.busy, pressed && styles.pressed]}
+            >
+              <Text style={styles.navBtnText}>السورة السابقة</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              disabled={open.n >= 114}
+              onPress={() => openSurah(open.n + 1)}
+              style={({ pressed }) => [styles.navBtn, open.n >= 114 && styles.busy, pressed && styles.pressed]}
+            >
+              <Text style={styles.navBtnText}>السورة التالية</Text>
+            </Pressable>
+          </View>
+
+          {showsBismillah(open.n) ? <Text style={styles.bismillah}>{BISMILLAH}</Text> : null}
+
+          {open.ayahs.map((ayah, index) => {
+            const n = index + 1;
+            const marked = bookmark?.surah === open.n && bookmark.ayah === n;
+            return (
+              <Pressable
+                key={`${open.n}:${n}`}
+                accessibilityRole="button"
+                onPress={() => void saveQuranBookmark(open.n, n).then(setBookmark)}
+                style={({ pressed }) => [styles.ayahRow, marked && styles.ayahMarked, pressed && styles.pressed]}
+              >
+                <Text style={styles.ayahText}>
+                  {ayah}
+                  <Text style={styles.ayahNum}>{`  ﴿${n}﴾`}</Text>
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : (
+        <View style={styles.stage}>
+          {bookmark ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => openSurah(bookmark.surah, bookmark.ayah)}
+              style={({ pressed }) => [styles.continueBox, pressed && styles.pressed]}
+            >
+              <Text style={styles.continueKicker}>أكمل القراءة</Text>
+              <Text style={styles.continueTitle}>
+                {quranSurahLabel(bookmark.surah)} · آية {bookmark.ayah}
+              </Text>
+            </Pressable>
+          ) : null}
+
+          <TextInput
+            onChangeText={setQuery}
+            placeholder="ابحث باسم السورة أو رقمها"
+            placeholderTextColor={p.textMuted}
+            style={styles.search}
+            textAlign="right"
+            value={query}
+          />
+
+          {rows.map((row) => (
+            <Pressable
+              key={row.n}
+              accessibilityRole="button"
+              onPress={() => openSurah(row.n)}
+              style={({ pressed }) => [styles.surahRow, pressed && styles.pressed]}
+            >
+              <View style={styles.surahIndex}>
+                <Text style={styles.surahIndexText}>{row.n}</Text>
+              </View>
+              <View style={styles.surahText}>
+                <Text style={styles.surahName}>{quranSurahLabel(row.n)}</Text>
+                <Text style={styles.surahMeta}>{ayahCountLabel(row.ayahs.length)}</Text>
+              </View>
+              <Text style={styles.surahGo}>اقرأ</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+    </SceneShell>
+  );
+}
+
+function quranStyles(p: ThemePalette) {
+  return {
+    stage: {
+      gap: spacing.sm,
+    },
+    back: {
+      color: 'rgba(232,213,168,0.95)',
+      fontSize: 14,
+      fontWeight: '800' as const,
+      writingDirection: 'rtl' as const,
+    },
+    continueBox: {
+      backgroundColor: p.creamLift,
+      borderColor: 'rgba(196,163,90,0.45)',
+      borderRadius: 18,
+      borderWidth: 1,
+      gap: 2,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+    },
+    continueKicker: {
+      color: p.gold,
+      fontSize: 12,
+      fontWeight: '800' as const,
+      textAlign: 'right' as const,
+      writingDirection: 'rtl' as const,
+    },
+    continueTitle: {
+      color: p.green,
+      fontSize: 16,
+      fontWeight: '800' as const,
+      textAlign: 'right' as const,
+      writingDirection: 'rtl' as const,
+    },
+    search: {
+      backgroundColor: p.creamLift,
+      borderColor: p.border,
+      borderRadius: 14,
+      borderWidth: 1,
+      color: p.ink,
+      fontSize: 15,
+      fontWeight: '700' as const,
+      paddingHorizontal: spacing.md,
+      paddingVertical: 12,
+      writingDirection: 'rtl' as const,
+    },
+    surahRow: {
+      alignItems: 'center' as const,
+      backgroundColor: p.creamLift,
+      borderColor: 'rgba(196,163,90,0.28)',
+      borderRadius: 16,
+      borderWidth: 1,
+      flexDirection: 'row-reverse' as const,
+      gap: spacing.sm,
+      paddingHorizontal: spacing.md,
+      paddingVertical: 12,
+    },
+    surahIndex: {
+      alignItems: 'center' as const,
+      backgroundColor: 'rgba(23,63,53,0.08)',
+      borderRadius: 12,
+      height: 36,
+      justifyContent: 'center' as const,
+      width: 36,
+    },
+    surahIndexText: {
+      color: p.green,
+      fontSize: 13,
+      fontWeight: '800' as const,
+    },
+    surahText: {
+      flex: 1,
+      gap: 2,
+    },
+    surahName: {
+      color: p.ink,
+      fontSize: typography.body,
+      fontWeight: '800' as const,
+      textAlign: 'right' as const,
+      writingDirection: 'rtl' as const,
+    },
+    surahMeta: {
+      color: p.textMuted,
+      fontSize: typography.caption,
+      fontWeight: '700' as const,
+      textAlign: 'right' as const,
+      writingDirection: 'rtl' as const,
+    },
+    surahGo: {
+      color: p.gold,
+      fontSize: 12,
+      fontWeight: '800' as const,
+      writingDirection: 'rtl' as const,
+    },
+    reciterBar: {
+      alignItems: 'center' as const,
+      backgroundColor: p.creamLift,
+      borderColor: 'rgba(196,163,90,0.4)',
+      borderRadius: 18,
+      borderWidth: 1,
+      flexDirection: 'row-reverse' as const,
+      gap: spacing.sm,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+    },
+    reciterText: {
+      flex: 1,
+      gap: 2,
+    },
+    reciterName: {
+      color: p.green,
+      fontSize: 15,
+      fontWeight: '800' as const,
+      textAlign: 'right' as const,
+      writingDirection: 'rtl' as const,
+    },
+    reciterHint: {
+      color: p.textMuted,
+      fontSize: 12,
+      fontWeight: '700' as const,
+      textAlign: 'right' as const,
+      writingDirection: 'rtl' as const,
+    },
+    reciterBtn: {
+      backgroundColor: p.greenDeep,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+    },
+    reciterBtnText: {
+      color: p.creamLift,
+      fontSize: 13,
+      fontWeight: '800' as const,
+      writingDirection: 'rtl' as const,
+    },
+    note: {
+      color: p.condolence,
+      fontSize: 13,
+      fontWeight: '700' as const,
+      textAlign: 'right' as const,
+      writingDirection: 'rtl' as const,
+    },
+    navRow: {
+      flexDirection: 'row-reverse' as const,
+      gap: spacing.sm,
+    },
+    navBtn: {
+      backgroundColor: 'rgba(23,63,53,0.08)',
+      borderRadius: 12,
+      flex: 1,
+      paddingVertical: 10,
+    },
+    navBtnText: {
+      color: p.green,
+      fontSize: 13,
+      fontWeight: '800' as const,
+      textAlign: 'center' as const,
+      writingDirection: 'rtl' as const,
+    },
+    bismillah: {
+      color: p.green,
+      fontSize: 20,
+      fontWeight: '700' as const,
+      lineHeight: 36,
+      paddingVertical: spacing.sm,
+      textAlign: 'center' as const,
+      writingDirection: 'rtl' as const,
+    },
+    ayahRow: {
+      backgroundColor: p.creamLift,
+      borderRadius: 14,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+    },
+    ayahMarked: {
+      borderColor: 'rgba(196,163,90,0.55)',
+      borderWidth: 1,
+    },
+    ayahText: {
+      color: p.ink,
+      fontSize: 22,
+      fontWeight: '600' as const,
+      lineHeight: 40,
+      textAlign: 'right' as const,
+      writingDirection: 'rtl' as const,
+    },
+    ayahNum: {
+      color: p.gold,
+      fontSize: 14,
+      fontWeight: '800' as const,
+    },
+    pressed: {
+      opacity: 0.72,
+    },
+    busy: {
+      opacity: 0.45,
+    },
+  };
+}

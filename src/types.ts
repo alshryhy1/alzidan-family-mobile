@@ -10,6 +10,7 @@ export type PublicScreen =
   | 'familyLab'
   | 'person'
   | 'giving'
+  | 'quran'
   | 'familyBoard'
   | 'womenAdmin'
   | 'familyAdmin'
