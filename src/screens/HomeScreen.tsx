@@ -350,6 +350,7 @@ export function HomeScreen({
               weather,
               season,
             }}
+            onOpenQuran={onOpenQuran}
             parts={['presence']}
             tone="stage"
           />
