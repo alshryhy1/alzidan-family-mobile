@@ -105,6 +105,64 @@ assert(
   schoolPulseA11y(hailNow) === 'متبقي على إجازة منتصف العام 28 يوم',
   'وصف الوصولية',
 );
+assert(
+  schoolPulseA11y(midyearStart) === 'إجازة سعيدة متبقي على بداية الدوام 9 أيام',
+  'وصولية الإجازة: ' + schoolPulseA11y(midyearStart),
+);
+
+function walkYmd(start, days) {
+  const at = new Date(`${start}T12:00:00+03:00`);
+  const out = [];
+  for (let i = 0; i < days; i += 1) {
+    const stamp = new Date(at.getTime() + i * 86400000);
+    const y = stamp.toLocaleString('en-CA', { timeZone: 'Asia/Riyadh', year: 'numeric' });
+    const m = stamp.toLocaleString('en-CA', { timeZone: 'Asia/Riyadh', month: '2-digit' });
+    const d = stamp.toLocaleString('en-CA', { timeZone: 'Asia/Riyadh', day: '2-digit' });
+    out.push(`${y}-${m}-${d}`);
+  }
+  return out;
+}
+
+function walkCity(city, start, span, tag) {
+  let breaks = 0;
+  let school = 0;
+  for (const ymd of walkYmd(start, span)) {
+    const snap = resolveSchoolPulse(atRiyadh(ymd), city);
+    if (!snap) {
+      assert(false, `${tag} ${ymd}: المربع لا يرجع فارغًا`);
+      return;
+    }
+    if (!Number.isFinite(snap.days) || snap.days < 0) {
+      assert(false, `${tag} ${ymd}: أيام غير صالحة ${snap.days}`);
+      return;
+    }
+    if (snap.phase === 'break') {
+      breaks += 1;
+      if (snap.kicker !== 'إجازة سعيدة' || snap.caption !== 'متبقي على بداية الدوام') {
+        assert(false, `${tag} ${ymd}: إجازة بدون العنوان المطلوب (${snap.kicker} / ${snap.caption})`);
+        return;
+      }
+    } else if (snap.phase === 'school') {
+      school += 1;
+      if (snap.caption) {
+        assert(false, `${tag} ${ymd}: سطر الدوام ظهر أثناء الدراسة`);
+        return;
+      }
+      if (!String(snap.kicker).startsWith('متبقي على ')) {
+        assert(false, `${tag} ${ymd}: عبارة الدراسة ناقصة: ${snap.kicker}`);
+        return;
+      }
+    } else {
+      assert(false, `${tag} ${ymd}: طور مجهول ${snap.phase}`);
+      return;
+    }
+  }
+  assert(breaks > 0 && school > 0, `${tag}: الدراسة والإجازة ظهرتا في المسح (${school}/${breaks})`);
+}
+
+walkCity('حائل', '2026-08-20', 400, 'حائل ١٤٤٨');
+walkCity('جدة', '2026-08-20', 400, 'جدة ١٤٤٨');
+walkCity('حائل', '2027-08-15', 400, 'حائل ١٤٤٩');
 
 const board = readFileSync(join(root, 'src/components/PulseLiveBoard.tsx'), 'utf8');
 assert(board.includes('SchoolBreakCard'), 'مربع الدراسة والعطل في لوحة النبض');
