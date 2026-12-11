@@ -10,7 +10,7 @@
     "newArchEnabled": false,
     "ios": {
       "bundleIdentifier": "com.alzidan.family2",
-      "buildNumber": "87",
+      "buildNumber": "88",
       "newArchEnabled": false,
       "deploymentTarget": "16.4",
       "infoPlist": {
