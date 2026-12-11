@@ -34,8 +34,12 @@ export function clearLocalUnlockCache() {
 }
 
 export async function isDeviceLockEnabled() {
-  const raw = String((await SecureStore.getItemAsync(LOCK_ENABLED_KEY, secureOpts)) || '').trim();
-  return raw === '1';
+  try {
+    const raw = String((await SecureStore.getItemAsync(LOCK_ENABLED_KEY, secureOpts)) || '').trim();
+    return raw === '1';
+  } catch {
+    return false;
+  }
 }
 
 export async function canUseDeviceLock() {
@@ -91,9 +95,13 @@ export async function ensureLocalUnlock(): Promise<boolean> {
   return unlockInflight;
 }
 
-AppState.addEventListener('change', (state) => {
-  if (state === 'background') {
-    clearLocalUnlockCache();
-    notifyLocked();
-  }
-});
+try {
+  AppState.addEventListener('change', (state) => {
+    if (state === 'background') {
+      clearLocalUnlockCache();
+      notifyLocked();
+    }
+  });
+} catch {
+  // AppState must never crash launch.
+}

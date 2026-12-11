@@ -345,17 +345,23 @@ export function formatFormalNotificationFromPayload(payload: {
   });
 }
 
-Notifications.setNotificationHandler({
-  handleNotification: async (notification) => {
-    const kind = notification.request.content.data?.kind;
-    return {
-      shouldPlaySound: true,
-      shouldSetBadge: kind !== 'prayer',
-      shouldShowBanner: true,
-      shouldShowList: true,
-    };
-  },
-});
+function ensureNotificationHandler() {
+  try {
+    Notifications.setNotificationHandler({
+      handleNotification: async (notification) => {
+        const kind = notification.request.content.data?.kind;
+        return {
+          shouldPlaySound: true,
+          shouldSetBadge: kind !== 'prayer',
+          shouldShowBanner: true,
+          shouldShowList: true,
+        };
+      },
+    });
+  } catch (error) {
+    console.warn('[PUSH] setNotificationHandler failed; continuing without handler', error);
+  }
+}
 
 function getProjectId() {
   const fromExpoConfig = Constants.expoConfig?.extra?.eas?.projectId;
@@ -532,6 +538,7 @@ let lastRegisteredToken: string | null = null;
 let lastBoundPhone: string | null = null;
 
 export async function registerPushToken(source = 'direct'): Promise<RegisterPushTokenResult> {
+  ensureNotificationHandler();
   if (registrationInFlight) {
     console.log('[PUSH] registerPushToken already in flight, awaiting existing call', { source });
     return registrationInFlight;
@@ -637,6 +644,7 @@ export async function registerPushToken(source = 'direct'): Promise<RegisterPush
 
 export function setupPushRegistration() {
   console.log('[PUSH] setupPushRegistration');
+  ensureNotificationHandler();
 
   const runRegistration = (source: string) => {
     registerPushToken(source)

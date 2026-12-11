@@ -63,7 +63,7 @@
     <key>NSPhotoLibraryUsageDescription</key>
     <string>لإرفاق صورة أو فيديو مع مناسبة عائلية أو ذكرى.</string>
     <key>RCTNewArchEnabled</key>
-    <true/>
+    <false/>
     <key>UIBackgroundModes</key>
     <array>
       <string>remote-notification</string>

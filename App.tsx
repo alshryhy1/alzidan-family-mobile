@@ -61,6 +61,7 @@ import { trackAppView } from './src/services/viewTracking';
 import { spacing, typography, type ThemePalette } from './src/theme';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { DeviceLockGate } from './src/components/DeviceLockGate';
+import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { ForceUpdateGate } from './src/components/ForceUpdateGate';
 import type { MemberRequest, PublicScreen, TreeChild } from './src/types';
 import { isFamilyEventPubliclyVisible } from './src/utils/eventVisibility';
@@ -1203,13 +1204,15 @@ function AppChrome() {
 
 export default function App() {
   return (
-    <ThemeProvider>
-      <ForceUpdateGate>
-        <DeviceLockGate>
-          <AppChrome />
-        </DeviceLockGate>
-      </ForceUpdateGate>
-    </ThemeProvider>
+    <ErrorBoundary>
+      <ThemeProvider>
+        <ForceUpdateGate>
+          <DeviceLockGate>
+            <AppChrome />
+          </DeviceLockGate>
+        </ForceUpdateGate>
+      </ThemeProvider>
+    </ErrorBoundary>
   );
 }
 

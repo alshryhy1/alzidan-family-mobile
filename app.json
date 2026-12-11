@@ -7,9 +7,11 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
+    "newArchEnabled": false,
     "ios": {
       "bundleIdentifier": "com.alzidan.family2",
       "buildNumber": "78",
+      "newArchEnabled": false,
       "deploymentTarget": "16.4",
       "infoPlist": {
         "NSFaceIDUsageDescription": "يُستخدم قفل الجهاز لفتح حسابك على هذا الآيفون. لا تُرسل صورة الوجه خارج جهازك.",
@@ -18,6 +20,7 @@
         "NSCameraUsageDescription": "لإرفاق صورة أو فيديو مع مناسبة عائلية أو ذكرى.",
         "NSLocationWhenInUseUsageDescription": "لتوقيت الصلاة في الودجت حسب موقعك. لا يُرسل الموقع خارج الجهاز.",
         "NSMicrophoneUsageDescription": "لإرفاق فيديو مع مناسبة عائلية أو ذكرى.",
+        "RCTNewArchEnabled": false,
         "ITSAppUsesNonExemptEncryption": false,
         "LSApplicationQueriesSchemes": [
           "whatsapp"
@@ -29,6 +32,7 @@
       "supportsTablet": true
     },
     "android": {
+      "newArchEnabled": false,
       "package": "com.alzidan.family2",
       "adaptiveIcon": {
         "backgroundColor": "#F5EDD6",
@@ -42,6 +46,7 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      "./plugins/withDisableNewArch",
       "expo-video",
       [
         "expo-notifications",
