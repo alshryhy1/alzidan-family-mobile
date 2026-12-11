@@ -4,6 +4,7 @@ import type { ImagePickerAsset } from 'expo-image-picker';
 import { canonicalizePhone, isValidStoredPhone } from '../utils/phone';
 import { submitFamilyRequest } from './submitFamilyRequest';
 import { uploadPublicFileUri } from './supabase';
+import { supabaseAnonKey, supabaseUrl } from './supabaseConfig';
 
 export type MemoryUiKind = 'image' | 'video' | 'audio' | 'story' | 'document';
 
@@ -133,8 +134,6 @@ export async function prepareImagePickerAsset(
 }
 
 async function callMemorySubmitRpc(item: Record<string, unknown>, media: Record<string, unknown>[]) {
-  const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
-  const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
   if (!supabaseUrl || !supabaseAnonKey) {
     throw new Error('تعذر الاتصال الآن. حاول مرة أخرى.');
   }

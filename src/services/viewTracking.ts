@@ -1,5 +1,4 @@
-const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+import { supabaseAnonKey, supabaseUrl } from './supabaseConfig';
 
 export async function trackAppView(path: string) {
   if (!supabaseUrl || !supabaseAnonKey) return;

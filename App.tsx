@@ -59,6 +59,7 @@ import { getPulseSessionId, pulseHeartbeat } from './src/services/pulsePresence'
 import { loadMyRequests } from './src/services/myRequestsTrack';
 import { loadKinshipForViewer, loadMemberLineageChildren, loadMemberViewerPerson } from './src/services/publicData';
 import { trackAppView } from './src/services/viewTracking';
+import { supabaseAnonKey, supabaseUrl } from './src/services/supabaseConfig';
 import { spacing, typography, type ThemePalette } from './src/theme';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { DeviceLockGate } from './src/components/DeviceLockGate';
@@ -151,8 +152,8 @@ function isActiveBannerMessage(message: BannerMessage) {
 }
 
 async function fetchBannerMessages() {
-  const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-  const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+  const url = supabaseUrl;
+  const key = supabaseAnonKey;
 
   if (!url || !key) return [];
 
@@ -174,8 +175,8 @@ async function fetchBannerMessages() {
 }
 
 async function fetchTickerSpeedSeconds() {
-  const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-  const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+  const url = supabaseUrl;
+  const key = supabaseAnonKey;
 
   if (!url || !key) return 30;
 

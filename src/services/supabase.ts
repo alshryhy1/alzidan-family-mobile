@@ -1,7 +1,6 @@
 import * as FileSystem from 'expo-file-system/legacy';
 
-const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+import { supabaseAnonKey, supabaseUrl } from './supabaseConfig';
 
 type HeaderProvider = () => Promise<Record<string, string>> | Record<string, string>;
 

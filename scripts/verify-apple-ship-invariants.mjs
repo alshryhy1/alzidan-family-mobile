@@ -96,6 +96,9 @@ assert(read('src/components/PulseLiveBoard.tsx').includes('PrayerCard'), 'مرب
 assert(read('src/components/PulseLiveBoard.tsx').includes('QuranCard'), 'مربع المصحف');
 assert(read('src/services/publicData.ts').includes('publicBranchChildren'), 'عدادات الفروع بدون النساء للعامة');
 assert(read('src/screens/TreeScreen.tsx').includes('includePubliclyHiddenPeople'), 'بحث الفروع يحترم الإخفاء');
+assert(app.expo.extra?.supabaseUrl?.includes('supabase.co'), 'عنوان المشروع العام في extra');
+assert(Boolean(app.expo.extra?.supabaseAnonKey), 'مفتاح عام في extra للمحاكي بلا .env');
+assert(read('src/services/supabaseConfig.ts').includes('extra.supabaseUrl'), 'الاتصال يقرأ extra إن غاب .env');
 
 if (process.exitCode) {
   console.error('apple ship invariants FAILED');

@@ -67,6 +67,8 @@
       "expo-audio"
     ],
     "extra": {
+      "supabaseUrl": "https://wbskjfdqpugnwvrykqcn.supabase.co",
+      "supabaseAnonKey": "sb_publishable_JhgwBIXhs6z4yBZOoE2EqA_UlzjzW9c",
       "eas": {
         "projectId": "8a6659eb-ef85-49b5-a8db-7b7be96b8c1f",
         "build": {
