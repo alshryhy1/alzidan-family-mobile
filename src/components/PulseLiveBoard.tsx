@@ -18,8 +18,9 @@ import {
   type PulseAffinitySnap,
 } from '../utils/pulseAffinity';
 import type { OccasionMotif } from '../utils/pulseOccasionTheme';
-import { occasionMark, resolveOccasionTheme } from '../utils/pulseOccasionTheme';
+import { occasionMark, resolveOccasionTheme, resolveSchoolBreakTheme } from '../utils/pulseOccasionTheme';
 import { daysWord } from '../utils/pulseSeason';
+import { resolveSchoolPulse, schoolPulseA11y } from '../utils/pulseSchoolCalendar';
 import {
   resolveWeatherSky,
   weatherSkyAssetKey,
@@ -126,6 +127,39 @@ function occasionSource(motif: OccasionMotif) {
   if (motif === 'national_flag') return FLAG_SA;
   if (motif === 'ramadan') return SKY.nightClear;
   return null;
+}
+
+function SchoolBreakCard({
+  city,
+  hourSlot,
+}: {
+  city?: string | null;
+  hourSlot: number;
+}) {
+  const styles = usePulseStyles();
+  const snap = useMemo(() => resolveSchoolPulse(new Date(), city), [city, hourSlot]);
+  const theme = resolveSchoolBreakTheme(snap?.phase ?? 'school');
+  const kicker = snap?.kicker || 'الدراسة والعطل';
+  const days = snap?.daysLabel || '';
+  return (
+    <LinearGradient
+      accessibilityLabel={schoolPulseA11y(snap)}
+      colors={[theme.from, theme.to]}
+      end={{ x: 0.15, y: 1 }}
+      start={{ x: 0.9, y: 0 }}
+      style={styles.schoolPlaque}
+    >
+      <Text style={[styles.schoolEyebrow, { color: theme.muted }]}>الدراسة والعطل</Text>
+      <Text numberOfLines={2} style={[styles.schoolKicker, { color: theme.text }]}>
+        {kicker}
+      </Text>
+      {days ? (
+        <Text numberOfLines={1} style={[styles.schoolDays, { color: theme.text }]}>
+          {days}
+        </Text>
+      ) : null}
+    </LinearGradient>
+  );
 }
 
 function CountdownCard({ model }: { model: PulseLiveModel }) {
@@ -277,10 +311,13 @@ export function PulseLiveBoard({
         </View>
       ) : null}
       {show.has('tiles') ? (
-        <View style={styles.tiles}>
-          <WeatherCard model={model} />
-          <CountdownCard model={model} />
-        </View>
+        <>
+          <SchoolBreakCard city={model.weather?.placeLabel} hourSlot={hourSlot} />
+          <View style={styles.tiles}>
+            <WeatherCard model={model} />
+            <CountdownCard model={model} />
+          </View>
+        </>
       ) : null}
       {show.has('notices') && tickerText ? (
         <LinearGradient
@@ -338,6 +375,38 @@ function pulseStyles(p: ThemePalette) {
       color: p.goldSoft,
       fontSize: 12,
       fontWeight: '800',
+      textAlign: 'center',
+      writingDirection: 'rtl',
+    },
+    schoolPlaque: {
+      alignItems: 'center',
+      alignSelf: 'stretch',
+      borderColor: 'rgba(196,163,90,0.72)',
+      borderRadius: 18,
+      borderWidth: 1,
+      gap: 4,
+      justifyContent: 'center',
+      minHeight: 108,
+      paddingHorizontal: 16,
+      paddingVertical: 16,
+    },
+    schoolEyebrow: {
+      fontSize: 12,
+      fontWeight: '800',
+      textAlign: 'center',
+      writingDirection: 'rtl',
+    },
+    schoolKicker: {
+      fontSize: 15,
+      fontWeight: '700',
+      lineHeight: 22,
+      textAlign: 'center',
+      writingDirection: 'rtl',
+    },
+    schoolDays: {
+      fontSize: 28,
+      fontWeight: '800',
+      lineHeight: 34,
       textAlign: 'center',
       writingDirection: 'rtl',
     },
