@@ -75,6 +75,11 @@ assert(board.includes('function QuranCard'), 'بلاطة المصحف في مر�
 assert(board.includes('المصحف'), 'عنوان البلاطة: المصحف');
 assert(board.includes('onOpenQuran'), 'البلاطة تُضغط للفتح');
 
+const quranScreen = readFileSync(join(root, 'src/screens/QuranScreen.tsx'), 'utf8');
+assert(quranScreen.includes('رجوع للنبض'), 'زر خروج للنبض من المصحف');
+assert(quranScreen.includes('goHome'), 'الخروج يوقف التلاوة ويعود للنبض');
+assert(quranScreen.includes('hardwareBackPress'), 'زر الرجوع في الجهاز يخرج من السورة ثم المصحف');
+
 if (process.exitCode) {
   console.error('quran mushaf FAILED');
 } else {

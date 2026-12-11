@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { BackHandler, Pressable, Text, TextInput, View } from 'react-native';
 
 import { SceneShell } from '../components/scene';
 import {
@@ -101,6 +101,30 @@ export function QuranScreen({ onBack }: QuranScreenProps) {
     }
   };
 
+  const goHome = () => {
+    stopReciter();
+    setPlaying(false);
+    onBack();
+  };
+
+  const goSurahs = () => {
+    stopReciter();
+    setPlaying(false);
+    setOpen(null);
+  };
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (open) {
+        goSurahs();
+        return true;
+      }
+      goHome();
+      return true;
+    });
+    return () => sub.remove();
+  }, [open]);
+
   const reciterLabel = () => {
     if (busy && !downloaded) {
       const pct = Math.round(progress * 100);
@@ -123,18 +147,13 @@ export function QuranScreen({ onBack }: QuranScreenProps) {
       eyebrow={open ? `سورة ${open.n}` : 'كتاب الله'}
       heroLead={
         <Pressable
+          accessibilityLabel={open ? 'رجوع لقائمة السور' : 'رجوع للنبض'}
           accessibilityRole="button"
-          onPress={() => {
-            if (open) {
-              stopReciter();
-              setPlaying(false);
-              setOpen(null);
-              return;
-            }
-            onBack();
-          }}
+          hitSlop={12}
+          onPress={open ? goSurahs : goHome}
+          style={({ pressed }) => [styles.heroBack, pressed && styles.pressed]}
         >
-          <Text style={styles.back}>{open ? 'السور' : 'رجوع للنبض'}</Text>
+          <Text style={styles.heroBackText}>{open ? 'رجوع للسور' : 'رجوع للنبض'}</Text>
         </Pressable>
       }
       subtitle={subtitle}
@@ -143,6 +162,14 @@ export function QuranScreen({ onBack }: QuranScreenProps) {
     >
       {open ? (
         <View style={styles.stage}>
+          <Pressable
+            accessibilityLabel="رجوع للنبض"
+            accessibilityRole="button"
+            onPress={goHome}
+            style={({ pressed }) => [styles.exitBar, pressed && styles.pressed]}
+          >
+            <Text style={styles.exitBarText}>رجوع للنبض</Text>
+          </Pressable>
           <View style={styles.reciterBar}>
             <View style={styles.reciterText}>
               <Text style={styles.reciterName}>{QURAN_RECITER_NAME}</Text>
@@ -202,6 +229,14 @@ export function QuranScreen({ onBack }: QuranScreenProps) {
         </View>
       ) : (
         <View style={styles.stage}>
+          <Pressable
+            accessibilityLabel="رجوع للنبض"
+            accessibilityRole="button"
+            onPress={goHome}
+            style={({ pressed }) => [styles.exitBar, pressed && styles.pressed]}
+          >
+            <Text style={styles.exitBarText}>رجوع للنبض</Text>
+          </Pressable>
           {bookmark ? (
             <Pressable
               accessibilityRole="button"
@@ -252,10 +287,38 @@ function quranStyles(p: ThemePalette) {
     stage: {
       gap: spacing.sm,
     },
-    back: {
-      color: 'rgba(232,213,168,0.95)',
-      fontSize: 14,
+    heroBack: {
+      alignSelf: 'flex-end' as const,
+      backgroundColor: 'rgba(245,237,214,0.16)',
+      borderColor: 'rgba(232,213,168,0.45)',
+      borderRadius: 14,
+      borderWidth: 1,
+      minHeight: 44,
+      justifyContent: 'center' as const,
+      paddingHorizontal: spacing.md,
+      paddingVertical: 10,
+    },
+    heroBackText: {
+      color: 'rgba(245,237,214,0.98)',
+      fontSize: 16,
       fontWeight: '800' as const,
+      textAlign: 'right' as const,
+      writingDirection: 'rtl' as const,
+    },
+    exitBar: {
+      alignItems: 'center' as const,
+      backgroundColor: p.green,
+      borderRadius: 16,
+      minHeight: 48,
+      justifyContent: 'center' as const,
+      paddingHorizontal: spacing.md,
+      paddingVertical: 14,
+    },
+    exitBarText: {
+      color: p.creamLift,
+      fontSize: 16,
+      fontWeight: '800' as const,
+      textAlign: 'center' as const,
       writingDirection: 'rtl' as const,
     },
     continueBox: {
