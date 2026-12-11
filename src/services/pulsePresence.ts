@@ -53,11 +53,16 @@ function readOnline(data: unknown): number | null {
   return Number.isFinite(n) ? Math.max(0, Math.round(n)) : null;
 }
 
-/** Count from the server. Null if the heartbeat RPC is not live yet. */
-export async function pulseHeartbeat(sessionId: string): Promise<number | null> {
+/** Count from the server. Null if the heartbeat RPC is not live yet. Pass member phone so admin «أرقام الآن» can list it. */
+export async function pulseHeartbeat(
+  sessionId: string,
+  phone?: string | null,
+): Promise<number | null> {
   try {
+    const cleaned = String(phone || '').trim();
     const data = await callPublicRpc<unknown>('pulse_heartbeat_v1', {
       p_session_id: sessionId,
+      ...(cleaned ? { p_phone: cleaned } : {}),
     });
     return readOnline(data);
   } catch (error) {

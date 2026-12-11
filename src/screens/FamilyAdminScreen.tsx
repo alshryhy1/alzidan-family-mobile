@@ -12,6 +12,7 @@ import {
   FamilyAdminRpcMissingError,
   fetchFamilyAdminDelegates,
   fetchFamilyAdminDevices,
+  fetchFamilyAdminOnlinePhones,
   fetchFamilyAdminRequests,
   isFamilyAdminDelegateRequest,
   isFamilyAdminMemberRequest,
@@ -26,10 +27,12 @@ import {
   type FamilyAdminDelegate,
   type FamilyAdminDelegateRole,
   type FamilyAdminDevice,
+  type FamilyAdminOnlinePhone,
   type FamilyAdminPerson,
   type FamilyAdminRequest,
 } from '../services/familyAdmin';
 import { notifyRequesterStatusChanged } from '../services/eventOutboundNotify';
+import { getPulseSessionId, pulseHeartbeat } from '../services/pulsePresence';
 import { spacing, type ThemePalette } from '../theme';
 import { useThemedStyles } from '../theme/useThemedStyles';
 import {
@@ -45,11 +48,12 @@ type FamilyAdminScreenProps = {
   adminPhone: string;
 };
 
-type TabKey = 'people' | 'phones' | 'requests' | 'delegates' | 'devices';
+type TabKey = 'people' | 'phones' | 'online' | 'requests' | 'delegates' | 'devices';
 
 const TABS: Array<{ key: TabKey; label: string }> = [
   { key: 'people', label: 'أشخاص' },
   { key: 'phones', label: 'جوالات' },
+  { key: 'online', label: 'أرقام الآن' },
   { key: 'requests', label: 'طلبات' },
   { key: 'delegates', label: 'مناديب' },
   { key: 'devices', label: 'جهاز' },
@@ -202,6 +206,9 @@ export function FamilyAdminScreen({ onBack, adminPhone }: FamilyAdminScreenProps
         <Text style={styles.lead}>
           اعتماد طلب الجوال من النموذج هنا: ابحث عن الشخص ثم اربطه. صلاحيات المناديب أيضاً من التطبيق. الشجرة والاستيراد يبقيان في الموقع.
         </Text>
+        {phone ? (
+          <Text style={styles.hint}>الجوال المتصل بهذه الجلسة: {formatPhoneDisplay(phone)}</Text>
+        ) : null}
       </SceneSection>
       <View style={styles.tabs}>
         {tabs.map((item) => {
@@ -236,6 +243,14 @@ export function FamilyAdminScreen({ onBack, adminPhone }: FamilyAdminScreenProps
       ) : null}
       {phone && !sqlMissing && tab === 'phones' ? (
         <PhonesTab
+          phone={phone}
+          styles={styles}
+          onSqlMissing={markSqlMissing}
+          onError={setErrorText}
+        />
+      ) : null}
+      {phone && !sqlMissing && tab === 'online' ? (
+        <OnlineTab
           phone={phone}
           styles={styles}
           onSqlMissing={markSqlMissing}
@@ -491,7 +506,9 @@ function PhonesTab({ phone, styles, onSqlMissing, onError }: TabProps) {
 
   return (
     <SceneSection title="جوالات">
-      <Text style={styles.hint}>ربط أو تعديل جوال العضو على الصف الموجود. لا إنشاء شخص جديد.</Text>
+      <Text style={styles.hint}>
+        الأرقام ما تظهر تلقائياً. اكتب اسم الشخص ثم بحث؛ يظهر الجوال المربوط مع النتيجة وبعد اختيار الشخص.
+      </Text>
       <TextInput
         onChangeText={setQuery}
         placeholder="اسم الشخص"
@@ -505,6 +522,9 @@ function PhonesTab({ phone, styles, onSqlMissing, onError }: TabProps) {
         }}
       />
       <ActionButton label={searching ? 'جاري البحث…' : 'بحث'} onPress={() => void runSearch()} />
+      {!selected && !searching && matches.length === 0 ? (
+        <Text style={styles.meta}>لا نتائج بعد. ابحث بالاسم لعرض الجوال المتصل إن وُجد.</Text>
+      ) : null}
       {selected ? (
         <View style={styles.card}>
           <Text style={styles.cardName}>{selected.displayName}</Text>
@@ -1009,6 +1029,68 @@ function DelegatesTab({ phone, styles, onSqlMissing, onError }: TabProps) {
             variant={row.isEnabled ? 'secondary' : 'primary'}
             onPress={() => confirmEnabled(row)}
           />
+        </View>
+      ))}
+    </SceneSection>
+  );
+}
+
+function OnlineTab({ phone, styles, onSqlMissing, onError }: TabProps) {
+  const [loading, setLoading] = useState(true);
+  const [online, setOnline] = useState(0);
+  const [items, setItems] = useState<FamilyAdminOnlinePhone[]>([]);
+
+  const load = useCallback(async () => {
+    if (!phone) {
+      setOnline(0);
+      setItems([]);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    onError('');
+    try {
+      // اربط جوال الجلسة الحالية قبل القراءة حتى يظهر رقمك وأنت داخل التبويب.
+      const sessionId = await getPulseSessionId();
+      await pulseHeartbeat(sessionId, phone);
+      const snap = await fetchFamilyAdminOnlinePhones(phone);
+      setOnline(snap.online);
+      setItems(snap.rows);
+    } catch (error) {
+      if (error instanceof FamilyAdminRpcMissingError) onSqlMissing();
+      else onError(familyAdminActionMessage(error));
+    } finally {
+      setLoading(false);
+    }
+  }, [onError, onSqlMissing, phone]);
+
+  useEffect(() => {
+    void load();
+    const timer = setInterval(() => {
+      void load();
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [load]);
+
+  return (
+    <SceneSection title="أرقام جوالات المتصلين الآن">
+      <Text style={styles.hint}>
+        للإدارة فقط — لا يظهر للعامة. شريط «المتواجدون» في الرئيسية يبقى عدداً فقط كما كان. هنا تظهر أرقام الأعضاء المسجّلين داخل التطبيق خلال آخر ٣ دقائق.
+      </Text>
+      <ActionButton label={loading ? 'جاري التحديث…' : 'تحديث الآن'} onPress={() => void load()} />
+      <Text style={styles.meta}>
+        المتواجدون: {online}
+        {items.length ? ` · بأرقام معروفة: ${items.length}` : ''}
+      </Text>
+      {!loading && items.length === 0 ? (
+        <Text style={styles.meta}>لا جوالات مسجّلة متصلة الآن.</Text>
+      ) : null}
+      {items.map((item) => (
+        <View key={item.phone} style={styles.card}>
+          <Text style={styles.cardName}>{formatPhoneDisplay(item.phone)}</Text>
+          <Text style={styles.cardMeta}>{item.displayName}</Text>
+          {item.branchKey ? <Text style={styles.cardMeta}>فرع {item.branchKey}</Text> : null}
+          <Text style={styles.cardMeta}>{formatWhen(item.lastSeenAt)}</Text>
         </View>
       ))}
     </SceneSection>
