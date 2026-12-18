@@ -1,6 +1,7 @@
 import type { FamilyEvent } from '../types';
 import { isFinjalEventType, normalizeMobileEventType } from './eventRequestMessage';
 import { daysFromEventDay, isFamilyEventPubliclyVisible } from './eventVisibility';
+import { formatPulseOccasionHeadline } from './pulseOccasionHost';
 import { pulseNameBlockedFromTicker } from './pulseNotices';
 
 const TODAY_RSVP_TYPES = new Set([
@@ -83,8 +84,6 @@ export function formatRsvpYesNames(names: string[], limit = 6) {
 }
 
 export function occasionHeadline(event: FamilyEvent) {
-  const kind = String(event.categoryLabel || event.title || '').trim();
-  const person = firstNameToken(event.person);
-  if (kind && person) return `${kind} · ${person}`;
-  return kind || person || 'المناسبة';
+  // Full host name (ابو هيثم), not first token — first token turned «عند ابو هيثم» into «عند».
+  return formatPulseOccasionHeadline(event) || 'المناسبة';
 }

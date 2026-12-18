@@ -47,6 +47,13 @@ check(
   sinceVisitSummary([{ kind: 'death', title: 'وفاة', subtitle: 'أبو هيثم' }]),
   'فاتك عزا أبو هيثم.',
 );
+check(
+  'happy visit host line',
+  sinceVisitSummary([
+    { kind: 'happy', title: 'فنجال بعد صلاة العشاء', subtitle: 'عند ابو هيثم' },
+  ]),
+  'فاتك فنجال بعد صلاة العشاء · عند ابو هيثم.',
+);
 
 const finjal = parseOccasionDraft('فنجال بعد العشاء عند أبو هيثم، ثلاث ساعات');
 check('finjal type', finjal?.typeKey, 'finjal_isha');
