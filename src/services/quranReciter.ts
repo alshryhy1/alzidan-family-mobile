@@ -42,7 +42,10 @@ type AudioModule = {
     shouldPlayInBackground?: boolean;
     interruptionMode?: 'doNotMix' | 'duckOthers' | 'mixWithOthers';
   }) => Promise<void>;
-  createAudioPlayer: (source: string | { uri: string }) => AudioPlayer;
+  createAudioPlayer: (
+    source: string | { uri: string },
+    options?: { keepAudioSessionActive?: boolean },
+  ) => AudioPlayer;
 };
 
 let player: AudioPlayer | null = null;
@@ -243,7 +246,11 @@ export async function playReciterSurah(
     interruptionMode: 'doNotMix',
   });
   stopReciter();
-  player = audio.createAudioPlayer({ uri: local });
+  // keepAudioSessionActive: session stays up across pause/finish so lock/background keep audio.
+  player = audio.createAudioPlayer(
+    { uri: local },
+    { keepAudioSessionActive: true },
+  );
   playingSurah = surah;
   playingReciter = id;
   statusSub =
@@ -263,12 +270,17 @@ export async function playReciterSurah(
 }
 
 export function pauseReciter() {
-  clearLockScreen();
   try {
     player?.pause();
   } catch {
     /* ignore */
   }
+  // Keep playingSurah so UI can resume; clear only on stopReciter.
   playingSurah = 0;
   playingReciter = null;
+}
+
+/** True while a player exists (even if paused). */
+export function reciterHasPlayer() {
+  return Boolean(player);
 }

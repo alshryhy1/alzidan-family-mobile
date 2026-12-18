@@ -58,9 +58,7 @@ export function QuranScreen({ onBack }: QuranScreenProps) {
   useEffect(() => {
     void loadQuranBookmark().then(setBookmark);
     void loadQuranReciterId().then(setReciterId);
-    return () => {
-      stopReciter();
-    };
+    // Do not stopReciter on unmount — keep tilawah playing in background after exit.
   }, []);
 
   useEffect(() => {
@@ -115,14 +113,12 @@ export function QuranScreen({ onBack }: QuranScreenProps) {
   };
 
   const goHome = () => {
-    stopReciter();
-    setPlaying(false);
+    // Leave tilawah running in background when leaving the mushaf.
     onBack();
   };
 
   const goSurahs = () => {
-    stopReciter();
-    setPlaying(false);
+    // Keep current surah audio while browsing the list.
     setOpen(null);
   };
 
