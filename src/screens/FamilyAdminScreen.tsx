@@ -197,6 +197,7 @@ export function FamilyAdminScreen({ onBack, adminPhone }: FamilyAdminScreenProps
       title="إدارة العائلة"
       subtitle="قبول ورفض وصلاحيات المناديب من نفس المصدر"
       variant="archive"
+      onSwipeBack={onBack}
     >
       <Pressable onPress={onBack} style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
         <Text style={styles.backText}>العودة إلى ملفي</Text>

@@ -215,7 +215,7 @@ export function DelegateInboxScreen({ onBack, delegatePhone }: DelegateInboxScre
   const subtitle = branch ? `فرع ${branch} فقط — ليست إدارة عائلة` : 'صلاحية فرع المندوب المعتمد';
 
   return (
-    <SceneShell title="طلبات فرعي" subtitle={subtitle} variant="archive">
+    <SceneShell title="طلبات فرعي" subtitle={subtitle} variant="archive" onSwipeBack={onBack}>
       <Pressable onPress={onBack} style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
         <Text style={styles.backText}>العودة إلى ملفي</Text>
       </Pressable>

@@ -1,10 +1,11 @@
 import type { PropsWithChildren, ReactNode } from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { PanResponder, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 
+import { useSwipeBack } from '../../hooks/useSwipeBack';
 import { spacing, typography, type ThemePalette } from '../../theme';
 import { useThemePalette } from '../../theme/ThemeContext';
 import { formatHeaderToday, formatHeaderTodayNumeric } from '../../utils/headerToday';
@@ -27,9 +28,6 @@ type SceneShellProps = PropsWithChildren<{
   /** Horizontal swipe (left or right) runs the same action as the back button. */
   onSwipeBack?: () => void;
 }>;
-
-const SWIPE_BACK_DX = 48;
-const SWIPE_BACK_RATIO = 1.15;
 
 const HERO_HERITAGE: Record<SceneVariant, readonly [string, string, string]> = {
   pulse: ['#0F2A24', '#173F35', '#24584C'],
@@ -285,41 +283,10 @@ export function SceneShell({
   const styles = useMemo(() => shellStyles(p), [p]);
   const insets = useSafeAreaInsets();
   const gradient = heroColors(p, variant);
-  const onSwipeBackRef = useRef(onSwipeBack);
-  onSwipeBackRef.current = onSwipeBack;
-
-  // Capture on the shell root so horizontal swipe wins over the vertical ScrollView.
-  const swipeBack = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => false,
-        onStartShouldSetPanResponderCapture: () => false,
-        onMoveShouldSetPanResponder: (_evt, gesture) => {
-          if (!onSwipeBackRef.current) return false;
-          return (
-            Math.abs(gesture.dx) > 10 &&
-            Math.abs(gesture.dx) > Math.abs(gesture.dy) * SWIPE_BACK_RATIO
-          );
-        },
-        onMoveShouldSetPanResponderCapture: (_evt, gesture) => {
-          if (!onSwipeBackRef.current) return false;
-          return (
-            Math.abs(gesture.dx) > 14 &&
-            Math.abs(gesture.dx) > Math.abs(gesture.dy) * SWIPE_BACK_RATIO
-          );
-        },
-        onPanResponderTerminationRequest: () => false,
-        onPanResponderRelease: (_evt, gesture) => {
-          if (!onSwipeBackRef.current) return;
-          if (Math.abs(gesture.dx) < SWIPE_BACK_DX) return;
-          onSwipeBackRef.current();
-        },
-      }),
-    [],
-  );
+  const swipeBackHandlers = useSwipeBack(onSwipeBack);
 
   return (
-    <View style={styles.root} {...(onSwipeBack ? swipeBack.panHandlers : null)}>
+    <View style={styles.root} {...(swipeBackHandlers || null)}>
       <StatusBar style="light" />
       <ScrollView
         bounces

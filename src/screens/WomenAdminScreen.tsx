@@ -208,6 +208,7 @@ export function WomenAdminScreen({ onBack, managerPhone }: WomenAdminScreenProps
       title="إدارة النساء"
       subtitle="صلاحية مسؤولة نسائية — ليست إدارة كاملة"
       variant="archive"
+      onSwipeBack={onBack}
       onRefresh={() => {
         void loadRequests('refresh');
       }}

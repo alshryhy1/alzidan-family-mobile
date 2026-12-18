@@ -100,7 +100,9 @@ assert(
 );
 assert(quranScreen.includes('onSwipeBack='), 'المصحف يفعّل السحب للرجوع');
 assert(sceneShell.includes('onSwipeBack'), 'غلاف الشاشة يدعم السحب يمين/يسار للرجوع');
-assert(sceneShell.includes('PanResponder'), 'السحب عبر PanResponder على جذر الشاشة');
+assert(sceneShell.includes('useSwipeBack'), 'السحب عبر useSwipeBack على جذر الشاشة');
+const swipeHook = readFileSync(join(root, 'src/hooks/useSwipeBack.ts'), 'utf8');
+assert(swipeHook.includes('PanResponder'), 'خطاف السحب يستخدم PanResponder');
 assert(
   quranScreen.includes('styles.ayahText') &&
     quranScreen.includes('styles.ayahNum') &&
