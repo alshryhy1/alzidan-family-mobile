@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, PanResponder, Pressable, Text, TextInput, View } from 'react-native';
+import { BackHandler, Pressable, Text, TextInput, View } from 'react-native';
 
 import { SceneShell } from '../components/scene';
 import {
@@ -34,9 +34,6 @@ import {
 type QuranScreenProps = {
   onBack: () => void;
 };
-
-const SWIPE_DX = 56;
-const SWIPE_RATIO = 1.35;
 
 export function QuranScreen({ onBack }: QuranScreenProps) {
   const p = useThemePalette();
@@ -128,20 +125,6 @@ export function QuranScreen({ onBack }: QuranScreenProps) {
     else goHome();
   };
 
-  const swipeBack = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_evt, gesture) =>
-        Math.abs(gesture.dx) > 18 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * SWIPE_RATIO,
-      onMoveShouldSetPanResponderCapture: (_evt, gesture) =>
-        Math.abs(gesture.dx) > 28 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * SWIPE_RATIO,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderRelease: (_evt, gesture) => {
-        if (Math.abs(gesture.dx) < SWIPE_DX) return;
-        goBackRef.current();
-      },
-    }),
-  ).current;
-
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       goBackRef.current();
@@ -191,12 +174,13 @@ export function QuranScreen({ onBack }: QuranScreenProps) {
           <Text style={styles.heroBackText}>{open ? 'رجوع للسور' : 'رجوع للنبض'}</Text>
         </Pressable>
       }
+      onSwipeBack={() => goBackRef.current()}
       subtitle={subtitle}
       title={title}
       variant="archive"
     >
       {open ? (
-        <View style={styles.stage} {...swipeBack.panHandlers}>
+        <View style={styles.stage}>
           <Pressable
             accessibilityLabel="رجوع للنبض"
             accessibilityRole="button"
@@ -286,7 +270,7 @@ export function QuranScreen({ onBack }: QuranScreenProps) {
           })}
         </View>
       ) : (
-        <View style={styles.stage} {...swipeBack.panHandlers}>
+        <View style={styles.stage}>
           <Pressable
             accessibilityLabel="رجوع للنبض"
             accessibilityRole="button"
