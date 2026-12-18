@@ -3,6 +3,7 @@ import { Linking, Share } from 'react-native';
 import type { FamilyEvent } from '../types';
 import { eventFamilyOf, formatVenueLine, mapsUrlFromCoords } from './eventRequestMessage';
 import { formatVisitTimeRangeAr } from './formatVisitTimeAr';
+import { formatPulseOccasionHeadline } from './pulseOccasionHost';
 
 export const EVENT_SHARE_SCHEME = 'com.alzidan.family2';
 
@@ -65,8 +66,7 @@ function visitRange(event: FamilyEvent) {
 
 export function buildEventShareCard(event: FamilyEvent) {
   const heading = headingFor(event);
-  const title = cleanLine(event.title);
-  const person = cleanLine(event.person);
+  const headline = cleanLine(formatPulseOccasionHeadline(event));
   const date = cleanLine(event.date);
   const venue = formatVenueLine({ placeKind: event.placeKind, extra: event.placeName });
   const maps = mapsUrlFromCoords(event.lat, event.lng);
@@ -76,8 +76,7 @@ export function buildEventShareCard(event: FamilyEvent) {
   const visitTimes = formatVisitTimeRangeAr(event.visitTimeFrom, event.visitTimeTo);
 
   const lines = ['عائلة مطلق الزيدان', '', heading];
-  if (title && title !== heading) lines.push(title);
-  if (person) lines.push(person);
+  if (headline && headline !== heading) lines.push(headline);
   if (date) lines.push(date);
   if (venue) lines.push(venue);
   if (event.hospitalName) {
