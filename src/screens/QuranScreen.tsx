@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { BackHandler, Pressable, Text, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { BackHandler, PanResponder, Pressable, Text, TextInput, View } from 'react-native';
 
 import { SceneShell } from '../components/scene';
 import {
@@ -35,6 +35,9 @@ type QuranScreenProps = {
   onBack: () => void;
 };
 
+const SWIPE_DX = 56;
+const SWIPE_RATIO = 1.35;
+
 export function QuranScreen({ onBack }: QuranScreenProps) {
   const p = useThemePalette();
   const styles = useThemedStyles(quranStyles);
@@ -47,6 +50,8 @@ export function QuranScreen({ onBack }: QuranScreenProps) {
   const [progress, setProgress] = useState(0);
   const [note, setNote] = useState('');
   const [reciterId, setReciterId] = useState<QuranReciterId>(DEFAULT_QURAN_RECITER_ID);
+  const openRef = useRef<QuranSurah | null>(null);
+  openRef.current = open;
 
   const rows = useMemo(() => filterQuranSurahs(query), [query]);
 
@@ -121,17 +126,33 @@ export function QuranScreen({ onBack }: QuranScreenProps) {
     setOpen(null);
   };
 
+  const goBackRef = useRef(() => {});
+  goBackRef.current = () => {
+    if (openRef.current) goSurahs();
+    else goHome();
+  };
+
+  const swipeBack = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_evt, gesture) =>
+        Math.abs(gesture.dx) > 18 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * SWIPE_RATIO,
+      onMoveShouldSetPanResponderCapture: (_evt, gesture) =>
+        Math.abs(gesture.dx) > 28 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * SWIPE_RATIO,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderRelease: (_evt, gesture) => {
+        if (Math.abs(gesture.dx) < SWIPE_DX) return;
+        goBackRef.current();
+      },
+    }),
+  ).current;
+
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (open) {
-        goSurahs();
-        return true;
-      }
-      goHome();
+      goBackRef.current();
       return true;
     });
     return () => sub.remove();
-  }, [open]);
+  }, []);
 
   const reciterLabel = () => {
     if (busy && !downloaded) {
@@ -179,7 +200,7 @@ export function QuranScreen({ onBack }: QuranScreenProps) {
       variant="archive"
     >
       {open ? (
-        <View style={styles.stage}>
+        <View style={styles.stage} {...swipeBack.panHandlers}>
           <Pressable
             accessibilityLabel="رجوع للنبض"
             accessibilityRole="button"
@@ -257,16 +278,19 @@ export function QuranScreen({ onBack }: QuranScreenProps) {
                 onPress={() => void saveQuranBookmark(open.n, n).then(setBookmark)}
                 style={({ pressed }) => [styles.ayahRow, marked && styles.ayahMarked, pressed && styles.pressed]}
               >
-                <Text style={styles.ayahText}>
+                {/* Nested Text breaks some ayahs with pause marks on iOS — keep number as sibling. */}
+                <Text style={styles.ayahText} maxFontSizeMultiplier={1.35}>
                   {ayah}
-                  <Text style={styles.ayahNum}>{`  ﴿${n}﴾`}</Text>
+                </Text>
+                <Text style={styles.ayahNum} maxFontSizeMultiplier={1.2}>
+                  {`﴿${n}﴾`}
                 </Text>
               </Pressable>
             );
           })}
         </View>
       ) : (
-        <View style={styles.stage}>
+        <View style={styles.stage} {...swipeBack.panHandlers}>
           <Pressable
             accessibilityLabel="رجوع للنبض"
             accessibilityRole="button"
@@ -548,6 +572,7 @@ function quranStyles(p: ThemePalette) {
     ayahRow: {
       backgroundColor: p.creamLift,
       borderRadius: 14,
+      gap: 6,
       paddingHorizontal: spacing.md,
       paddingVertical: spacing.sm,
     },
@@ -559,14 +584,18 @@ function quranStyles(p: ThemePalette) {
       color: p.ink,
       fontSize: 22,
       fontWeight: '600' as const,
-      lineHeight: 40,
+      lineHeight: 48,
       textAlign: 'right' as const,
       writingDirection: 'rtl' as const,
     },
     ayahNum: {
+      alignSelf: 'flex-start' as const,
       color: p.gold,
       fontSize: 14,
       fontWeight: '800' as const,
+      lineHeight: 22,
+      textAlign: 'left' as const,
+      writingDirection: 'rtl' as const,
     },
     pressed: {
       opacity: 0.72,

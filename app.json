@@ -10,7 +10,7 @@
     "newArchEnabled": false,
     "ios": {
       "bundleIdentifier": "com.alzidan.family2",
-      "buildNumber": "88",
+      "buildNumber": "89",
       "newArchEnabled": false,
       "deploymentTarget": "16.4",
       "infoPlist": {
@@ -26,6 +26,7 @@
           "whatsapp"
         ],
         "UIBackgroundModes": [
+          "audio",
           "remote-notification"
         ]
       },
@@ -64,7 +65,13 @@
           "faceIDPermission": "يُستخدم قفل الجهاز لفتح حسابك على هذا الآيفون. لا تُرسل صورة الوجه خارج جهازك."
         }
       ],
-      "expo-audio"
+      [
+        "expo-audio",
+        {
+          "enableBackgroundPlayback": true,
+          "enableBackgroundRecording": false
+        }
+      ]
     ],
     "extra": {
       "supabaseUrl": "https://wbskjfdqpugnwvrykqcn.supabase.co",
