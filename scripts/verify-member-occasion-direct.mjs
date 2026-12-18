@@ -15,6 +15,10 @@ const checks = [
   ['device_required mapped', src.includes("error: 'device_required'")],
   ['hint registered phone', screen.includes('الجوال مسجّل — تنشر مباشرة')],
   ['button uses phoneRegistered', /phoneRegistered\s*\n\s*\? 'نشر إعلان الوفاة'/.test(screen)],
+  [
+    'finjal event_date from publish day',
+    src.includes('isFinjalEventType(typeMeta.key)') && src.includes('createdDay'),
+  ],
 ];
 
 const failed = checks.filter(([, ok]) => !ok);

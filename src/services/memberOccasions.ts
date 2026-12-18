@@ -50,7 +50,11 @@ export function buildMemberOccasionRow(input: {
   const typeMeta = findMobileEventType(input.type);
   const family = eventFamilyOf(input.type);
   const notice = isNoticeEventType(input.type);
-  const eventDate = toIsoDateOrEmpty(input.dateLabel);
+  // فنجال: تاريخ الحدث = يوم النشر حتى لا يُؤجَّل show_at لتاريخ بعيد في الودجت/السيرفر.
+  const createdDay = String(input.createdAt || '').slice(0, 10);
+  const eventDate = isFinjalEventType(typeMeta.key)
+    ? toIsoDateOrEmpty(createdDay) || toIsoDateOrEmpty(input.dateLabel)
+    : toIsoDateOrEmpty(input.dateLabel);
   const placeKind = normalizePlaceKind(input.placeKind);
   const coords = parseCoordinates(input.coords);
   const hospitalName = family === 'health' ? input.place.trim() : '';
