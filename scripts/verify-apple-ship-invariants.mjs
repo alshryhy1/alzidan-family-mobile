@@ -87,6 +87,19 @@ assert(
 const app = JSON.parse(read('app.json'));
 assert(app.expo.newArchEnabled === false, 'New Architecture off');
 assert(app.expo.ios.newArchEnabled === false, 'iOS New Architecture off');
+const infoPlist = read('ios/aaelhalzydan/Info.plist');
+assert(infoPlist.includes('UIApplicationSceneManifest'), 'بيان المشهد موجود لإقلاع iOS 27');
+assert(infoPlist.includes('$(PRODUCT_MODULE_NAME).SceneDelegate'), 'SceneDelegate مربوط في Info.plist');
+const appDelegate = read('ios/aaelhalzydan/AppDelegate.swift');
+assert(appDelegate.includes('class SceneDelegate'), 'SceneDelegate موجود');
+assert(appDelegate.includes('factory.startReactNative'), 'المشهد يبدأ React Native');
+assert(!appDelegate.includes('UIWindow(frame: UIScreen.main.bounds)'), 'النافذة لم تعد تُنشأ من AppDelegate');
+assert(
+  (app.expo.plugins || []).some(
+    (entry) => entry === './plugins/withIosSceneLifecycle' || (Array.isArray(entry) && entry[0] === './plugins/withIosSceneLifecycle'),
+  ),
+  'إضافة المشهد مسجّلة حتى لا تضيع بعد prebuild',
+);
 assert(!read('ios/aaelhalzydan/Info.plist').includes('LSMinimumSystemVersion'), 'لا LSMinimum يطرد الأجهزة');
 assert(read('src/services/appStoreGate.ts').includes('Fail-open'), 'بوابة المتجر fail-open');
 
