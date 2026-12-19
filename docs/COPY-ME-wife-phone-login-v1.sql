@@ -2,7 +2,9 @@
 -- يشمل أي زوجة من خارج العائلة إذا كان زوجها موجوداً في شجرة العائلة،
 -- وليس زوجة واحدة بعينها. الزواج يجب أن يكون نشطاً.
 -- رقم الجوال المحفوظ على الزواج يكفي للدخول وربط الجهاز.
--- طلب التسجيل يقبل اسمها في فرع زوجها حتى لو لم تكن عقدة في الشجرة.
+-- طلب التسجيل يقبل اسمها في فرع زوجها.
+-- نسخة المتجر الحالية 2.0.7 تدخل بدون رفع تطبيق بعد تشغيل هذا الملف:
+-- يُنشأ لها شخص أنثى مخفي عن الزائر، ويُربط ملفها به.
 -- آمن لإعادة التشغيل. لا يغيّر دخول الأعضاء أو المناديب الحالي.
 
 create or replace function public.tree_wife_phone_key_v1(p_phone text)
@@ -42,6 +44,66 @@ begin
 end;
 $fn$;
 
+create or replace function public.tree_wife_ensure_hidden_person_v1(p_spouse_id bigint)
+returns bigint
+language plpgsql
+security definer
+set search_path = public
+as $fn$
+declare
+  v_wife public.tree_spouses%rowtype;
+  v_husband public.tree_children%rowtype;
+  v_id bigint;
+  v_leaf text;
+  v_parent text;
+  v_path text;
+begin
+  select * into v_wife from public.tree_spouses where id = p_spouse_id;
+  if v_wife.id is null then
+    return null;
+  end if;
+  if coalesce(v_wife.wife_person_id::text, '') <> '' then
+    select c.id into v_id
+    from public.tree_children c
+    where c.person_id = v_wife.wife_person_id
+    limit 1;
+    if v_id is not null then
+      return v_id;
+    end if;
+  end if;
+
+  select * into v_husband from public.tree_children where id = v_wife.husband_id;
+  if v_husband.id is null then
+    return null;
+  end if;
+
+  v_leaf := nullif(btrim(split_part(btrim(coalesce(v_wife.wife_name, '')), ' ', 1)), '');
+  if v_leaf is null then
+    return null;
+  end if;
+  v_parent := nullif(btrim(concat_ws(' ',
+    nullif(btrim(substr(btrim(coalesce(v_wife.wife_name, '')), char_length(v_leaf) + 1)), ''),
+    nullif(btrim(coalesce(v_wife.wife_family_name, '')), ''),
+    'زوجة ' || v_wife.id::text
+  )), '');
+  v_path := v_parent || '/' || v_leaf;
+
+  insert into public.tree_children (
+    branch_key, parent_name, parent, name, child_name, gender
+  ) values (
+    v_husband.branch_key, v_parent, v_parent, v_path, v_path, 'daughter'
+  )
+  returning id into v_id;
+
+  update public.tree_spouses
+  set wife_lineage = coalesce(nullif(btrim(coalesce(wife_lineage, '')), ''), v_path),
+      updated_at = now()
+  where id = v_wife.id;
+
+  return v_id;
+end;
+$fn$;
+
 create or replace function public.member_wife_ensure_profile_v1(p_phone text)
 returns public.member_profiles
 language plpgsql
@@ -55,11 +117,13 @@ declare
   v_branch text;
   v_name text;
   v_phone text;
+  v_child_id bigint;
 begin
   v_wife := public.tree_active_wife_by_phone_v1(p_phone);
   if v_wife.id is null then
     return null;
   end if;
+  v_child_id := public.tree_wife_ensure_hidden_person_v1(v_wife.id);
 
   select m.*
     into v_member
@@ -81,8 +145,8 @@ begin
   v_phone := coalesce(nullif(btrim(coalesce(p_phone, '')), ''), v_wife.wife_phone);
 
   if v_member.id is null then
-    insert into public.member_profiles (phone, branch_key, display_name, status, person_id)
-    values (v_phone, v_branch, v_name, 'active', v_wife.wife_person_id)
+    insert into public.member_profiles (phone, branch_key, display_name, status, person_id, tree_child_id)
+    values (v_phone, v_branch, v_name, 'active', v_wife.wife_person_id, v_child_id)
     returning * into v_member;
   else
     update public.member_profiles
@@ -90,6 +154,7 @@ begin
       display_name = coalesce(nullif(btrim(coalesce(display_name, '')), ''), v_name),
       branch_key = coalesce(nullif(btrim(coalesce(branch_key, '')), ''), v_branch),
       person_id = coalesce(person_id, v_wife.wife_person_id),
+      tree_child_id = coalesce(tree_child_id, v_child_id),
       status = case
         when coalesce(nullif(btrim(coalesce(status, '')), ''), 'active') = 'pending_family' then status
         else 'active'
@@ -515,6 +580,7 @@ $fn$;
 grant execute on function public.tree_member_set_photo_v1(text, text) to anon, authenticated;
 grant execute on function public.tree_member_lineage_children_v1(text) to anon, authenticated;
 
+revoke all on function public.tree_wife_ensure_hidden_person_v1(bigint) from public;
 revoke all on function public.tree_wife_phone_key_v1(text) from public;
 revoke all on function public.tree_active_wife_by_phone_v1(text) from public;
 revoke all on function public.member_wife_ensure_profile_v1(text) from public;
