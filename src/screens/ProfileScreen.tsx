@@ -154,7 +154,7 @@ function tripleExistsInLoadedTree(rows: TreeChild[], triple: string[], branch: s
   return rows.some((row) => personMatchesTriple(row, triple, branch));
 }
 
-/** زوجة محفوظة على زواج نشط في فرع زوجها، حتى لو لم تكن عقدة في الشجرة. */
+/** أي زوجة من خارج العائلة، زواجها نشط وزوجها في فرع الطلب. */
 async function wifeNameMatchesBranch(triple: string[], branch: string) {
   try {
     const rows = await selectPublicRows<{
@@ -162,9 +162,10 @@ async function wifeNameMatchesBranch(triple: string[], branch: string) {
       wife_name?: string | null;
       wife_lineage?: string | null;
       wife_family_name?: string | null;
+      wife_is_family_member?: boolean | null;
       status?: string | null;
     }>(
-      'tree_spouses?select=husband_id,wife_name,wife_lineage,wife_family_name,status&limit=500',
+      'tree_spouses?select=husband_id,wife_name,wife_lineage,wife_family_name,wife_is_family_member,status&limit=500',
     );
     const husbands = await selectPublicRows<{ id?: number; branch_key?: string | null }>(
       `tree_children?branch_key=eq.${encodeURIComponent(branch)}&select=id,branch_key&limit=5000`,
@@ -175,6 +176,7 @@ async function wifeNameMatchesBranch(triple: string[], branch: string) {
     return (Array.isArray(rows) ? rows : []).some((row) => {
       const status = String(row.status || 'active').trim().toLowerCase();
       if (status && status !== 'active') return false;
+      if (row.wife_is_family_member === true) return false;
       if (!branchIds.has(Number(row.husband_id || 0))) return false;
       const hay = foldArName(
         [row.wife_name, row.wife_lineage, row.wife_family_name].filter(Boolean).join(' '),

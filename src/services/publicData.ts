@@ -542,27 +542,29 @@ async function loadWifeViewerByPhone(phone: string): Promise<TreeChild | null> {
       wife_name?: string | null;
       wife_family_name?: string | null;
       wife_phone?: string | null;
+      wife_is_family_member?: boolean | null;
       status?: string | null;
     }>(
-      'tree_spouses?select=id,husband_id,wife_name,wife_family_name,wife_phone,status&wife_phone=not.is.null&limit=500',
+      'tree_spouses?select=id,husband_id,wife_name,wife_family_name,wife_phone,wife_is_family_member,status&wife_phone=not.is.null&limit=500',
     );
     const hit = (Array.isArray(rows) ? rows : []).find((row) => {
       const status = String(row.status || 'active').trim().toLowerCase();
       if (status && status !== 'active') return false;
+      if (row.wife_is_family_member === true) return false;
       return phoneTail(String(row.wife_phone || '')) === tail;
     });
     if (!hit?.id) return null;
-    let branchKey = '';
     const husbandId = Number(hit.husband_id || 0);
-    if (husbandId > 0) {
-      try {
-        const husbands = await selectPublicRows<{ branch_key?: string | null }>(
-          `tree_children?id=eq.${husbandId}&select=branch_key&limit=1`,
-        );
-        branchKey = String(husbands?.[0]?.branch_key || '').trim();
-      } catch {
-        branchKey = '';
-      }
+    if (husbandId < 1) return null;
+    let branchKey = '';
+    try {
+      const husbands = await selectPublicRows<{ id?: number; branch_key?: string | null }>(
+        `tree_children?id=eq.${husbandId}&select=id,branch_key&limit=1`,
+      );
+      if (!husbands?.[0]?.id) return null;
+      branchKey = String(husbands[0].branch_key || '').trim();
+    } catch {
+      return null;
     }
     const wifeName = [hit.wife_name, hit.wife_family_name]
       .map((part) => String(part || '').trim())

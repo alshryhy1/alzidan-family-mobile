@@ -1,6 +1,8 @@
 -- الصق في Supabase → SQL Editor ثم Run.
--- رقم جوال الزوجة المحفوظ في tree_spouses.wife_phone يكفي للدخول وربط الجهاز
--- ولإرسال طلب التسجيل. الزوجة من خارج الشجرة ليس لها tree_child_id.
+-- يشمل أي زوجة من خارج العائلة إذا كان زوجها موجوداً في شجرة العائلة،
+-- وليس زوجة واحدة بعينها. الزواج يجب أن يكون نشطاً.
+-- رقم الجوال المحفوظ على الزواج يكفي للدخول وربط الجهاز.
+-- طلب التسجيل يقبل اسمها في فرع زوجها حتى لو لم تكن عقدة في الشجرة.
 -- آمن لإعادة التشغيل. لا يغيّر دخول الأعضاء أو المناديب الحالي.
 
 create or replace function public.tree_wife_phone_key_v1(p_phone text)
@@ -28,8 +30,10 @@ begin
   select s.*
     into v_row
   from public.tree_spouses s
+  join public.tree_children h on h.id = s.husband_id
   where public.tree_wife_phone_key_v1(s.wife_phone) = v_key
     and lower(btrim(coalesce(s.status, 'active'))) in ('', 'active')
+    and s.wife_is_family_member is distinct from true
   order by s.updated_at desc nulls last, s.id desc
   limit 1;
   if not found then
@@ -118,7 +122,7 @@ begin
     return 'bad_phone';
   end if;
 
-  -- زوجة رقمها محفوظ على زواج نشط: أنشئ ملفها إن لزم ثم اسمح بالدخول.
+  -- أي زوجة خارج العائلة، زوجها في الشجرة، ورقمها محفوظ على زواج نشط.
   v_wife := public.tree_active_wife_by_phone_v1(p_phone);
   if v_wife.id is not null then
     v_member := public.member_wife_ensure_profile_v1(p_phone);
@@ -314,13 +318,14 @@ begin
     return true;
   end if;
 
-  -- زوجة مسجّلة على زواج نشط داخل فرع زوجها، حتى لو لم تكن عقدة في الشجرة.
+  -- أي زوجة من خارج العائلة، زوجها في هذا الفرع، حتى لو لم تكن عقدة في الشجرة.
   return exists (
     select 1
     from public.tree_spouses s
     join public.tree_children h on h.id = s.husband_id
     where btrim(coalesce(h.branch_key, '')) = v_branch
       and lower(btrim(coalesce(s.status, 'active'))) in ('', 'active')
+      and s.wife_is_family_member is distinct from true
       and public.member_phone_fold_ar_v1(
             concat_ws(' ',
               nullif(btrim(coalesce(s.wife_name, '')), ''),
@@ -347,7 +352,7 @@ begin
 end;
 $fn$;
 
--- جهّز ملفات الزوجات اللاتي لهن رقم محفوظ الآن.
+-- جهّز ملف كل زوجة خارجية رقمها محفوظ الآن، إذا كان زوجها في الشجرة.
 do $$
 declare
   r record;
@@ -355,8 +360,10 @@ begin
   for r in
     select distinct s.wife_phone
     from public.tree_spouses s
+    join public.tree_children h on h.id = s.husband_id
     where nullif(btrim(coalesce(s.wife_phone, '')), '') is not null
       and lower(btrim(coalesce(s.status, 'active'))) in ('', 'active')
+      and s.wife_is_family_member is distinct from true
   loop
     perform public.member_wife_ensure_profile_v1(r.wife_phone);
   end loop;
@@ -370,6 +377,17 @@ grant execute on function public.member_device_eligible_kind_v1(text) to anon, a
 grant execute on function public.member_device_session_json_v1(text) to anon, authenticated;
 grant execute on function public.member_phone_register_name_in_tree_v1(text, text) to anon, authenticated;
 
-select s.id, s.wife_name, s.wife_family_name, s.wife_phone, s.status
+-- مراجعة: كل زوجة خارجية نشطة وزوجها في الشجرة.
+select
+  s.id,
+  s.wife_name,
+  s.wife_family_name,
+  s.wife_is_family_member,
+  (nullif(btrim(coalesce(s.wife_phone, '')), '') is not null) as phone_saved,
+  h.branch_key,
+  s.status
 from public.tree_spouses s
-where public.tree_wife_phone_key_v1(s.wife_phone) = '548371064';
+join public.tree_children h on h.id = s.husband_id
+where lower(btrim(coalesce(s.status, 'active'))) in ('', 'active')
+  and s.wife_is_family_member is distinct from true
+order by h.branch_key, s.id;
