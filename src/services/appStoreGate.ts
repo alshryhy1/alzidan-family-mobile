@@ -4,7 +4,10 @@ import { selectPublicRows } from './supabase';
 
 const BUNDLE_ID = 'com.alzidan.family2';
 const FALLBACK_STORE_URL = 'https://apps.apple.com/sa/app/id6797335229';
-const LOOKUP_URL = `https://itunes.apple.com/lookup?bundleId=${BUNDLE_ID}&country=sa`;
+const LOOKUP_URLS = [
+  `https://itunes.apple.com/lookup?bundleId=${BUNDLE_ID}&country=sa`,
+  `https://itunes.apple.com/lookup?bundleId=${BUNDLE_ID}&country=us`,
+];
 
 export type AppStoreGateResult = {
   required: boolean;
@@ -63,9 +66,9 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   });
 }
 
-async function fetchStoreListing(): Promise<{ version: string; storeUrl: string } | null> {
+async function fetchStoreListingAt(url: string): Promise<{ version: string; storeUrl: string } | null> {
   try {
-    const res = await withTimeout(fetch(LOOKUP_URL), 8000);
+    const res = await withTimeout(fetch(url), 8000);
     if (!res.ok) return null;
     const data = (await res.json()) as {
       results?: Array<{ version?: string; trackViewUrl?: string }>;
@@ -80,6 +83,16 @@ async function fetchStoreListing(): Promise<{ version: string; storeUrl: string 
   } catch {
     return null;
   }
+}
+
+async function fetchStoreListing(): Promise<{ version: string; storeUrl: string } | null> {
+  const rows = await Promise.all(LOOKUP_URLS.map((url) => fetchStoreListingAt(url)));
+  let best: { version: string; storeUrl: string } | null = null;
+  for (const row of rows) {
+    if (!row) continue;
+    if (!best || compareVersions(row.version, best.version) > 0) best = row;
+  }
+  return best;
 }
 
 async function fetchRemoteMinimum(): Promise<{ version: string; build: number; storeUrl: string }> {
