@@ -757,6 +757,7 @@ async function loadKinshipFromPublicTables(
 export type SelfPathLoadedFacts = {
   motherName: string | null;
   spousePartnerName: string | null;
+  spousePartnerNames: string[];
   spouseRole: 'husband' | 'wife' | null;
   /** Wife whose husband is deceased — for self-card badge / aid context. */
   isWidow: boolean;
@@ -1016,6 +1017,7 @@ export async function loadSelfPathFacts(
   const empty: SelfPathLoadedFacts = {
     motherName: null,
     spousePartnerName: null,
+    spousePartnerNames: [],
     spouseRole: null,
     isWidow: false,
     isDivorced: false,
@@ -1177,6 +1179,34 @@ export async function loadSelfPathFacts(
       : null;
   let spouseRole: 'husband' | 'wife' | null =
     currentMarriage?.partner.role || picked?.partner.role || null;
+  // Husband card: every active wife, not only the first marriage row.
+  const activeWifeNames: string[] = [];
+  if (spouseRole !== 'wife') {
+    const seenWife: Record<string, boolean> = {};
+    ranked.forEach((row) => {
+      if (!row.active || row.partner.role !== 'husband') return;
+      const name = String(row.partner.name || '').trim();
+      if (!name) return;
+      const key = name.replace(/\s+/g, ' ');
+      if (seenWife[key]) return;
+      seenWife[key] = true;
+      activeWifeNames.push(name);
+    });
+    if (activeWifeNames.length) {
+      spousePartnerName = activeWifeNames.join(' · ');
+      spouseRole = 'husband';
+    }
+  }
+  let spousePartnerNames =
+    spouseRole === 'wife'
+      ? spousePartnerName
+        ? [spousePartnerName]
+        : []
+      : activeWifeNames.length
+        ? activeWifeNames
+        : spousePartnerName
+          ? [spousePartnerName]
+          : [];
 
   let childNames: string[] = [];
   let daughterNames: string[] = [];
@@ -1382,6 +1412,7 @@ export async function loadSelfPathFacts(
     isWidow = false;
     isDivorced = false;
     spousePartnerName = null;
+    spousePartnerNames = [];
     spouseRole = null;
   }
 
@@ -1404,6 +1435,7 @@ export async function loadSelfPathFacts(
   return {
     motherName,
     spousePartnerName,
+    spousePartnerNames,
     spouseRole,
     isWidow,
     isDivorced,

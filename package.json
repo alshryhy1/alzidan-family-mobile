@@ -66,6 +66,7 @@
     "verify:swipe-back": "node scripts/verify-swipe-back.mjs",
     "verify:pulse-occasion-host": "node scripts/verify-pulse-occasion-host.mjs",
     "verify:apple-ship": "node scripts/verify-apple-ship-invariants.mjs",
+    "verify:self-path-wives": "node scripts/verify-self-path-wives.mjs",
     "verify:handover": "npm run verify:bug36 && npm run verify:news-expiry && npm run verify:home-ticker && npm run verify:tree-card && npm run verify:event-card && npm run verify:event-share && npm run verify:occasion-replies && npm run verify:notifications && npm run verify:push && npm run verify:tree-stats && npm run verify:person-encounter && npm run verify:maternal-kinship && npm run verify:pulse-season && npm run verify:pulse-school && npm run verify:pulse-prayer && npm run verify:pulse-rsvp-today && npm run verify:pulse-affinity && npm run verify:pulse-occasion-host && npm run verify:today-remembrance && npm run verify:remembrance-share && npm run verify:app-store-gate && npm run verify:new-arch-off && npm run verify:quran && npm run verify:swipe-back && npm run verify:apple-ship && npx tsc --noEmit"
   },
   "private": true
