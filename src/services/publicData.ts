@@ -536,20 +536,27 @@ async function loadWifeViewerByPhone(phone: string): Promise<TreeChild | null> {
   const tail = phoneTail(phone);
   if (!tail) return null;
   try {
-    const rows = await selectPublicRows<{
+    type WifePhoneRow = {
       id?: number;
       husband_id?: number;
       wife_name?: string | null;
       wife_family_name?: string | null;
       wife_phone?: string | null;
       wife_is_family_member?: boolean | null;
+      wife_photo_url?: string | null;
       status?: string | null;
-    }>(
-      'tree_spouses?select=id,husband_id,wife_name,wife_family_name,wife_phone,wife_is_family_member,status&wife_phone=not.is.null&limit=500',
-    );
+    };
+    let rows: WifePhoneRow[] = [];
+    try {
+      rows = await selectPublicRows<WifePhoneRow>(
+        'tree_spouses?select=id,husband_id,wife_name,wife_family_name,wife_phone,wife_is_family_member,wife_photo_url,status&wife_phone=not.is.null&limit=500',
+      );
+    } catch {
+      rows = await selectPublicRows<WifePhoneRow>(
+        'tree_spouses?select=id,husband_id,wife_name,wife_family_name,wife_phone,wife_is_family_member,status&wife_phone=not.is.null&limit=500',
+      );
+    }
     const hit = (Array.isArray(rows) ? rows : []).find((row) => {
-      const status = String(row.status || 'active').trim().toLowerCase();
-      if (status && status !== 'active') return false;
       if (row.wife_is_family_member === true) return false;
       return phoneTail(String(row.wife_phone || '')) === tail;
     });
@@ -584,7 +591,7 @@ async function loadWifeViewerByPhone(phone: string): Promise<TreeChild | null> {
       area: null,
       isDeceased: null,
       gender: 'daughter',
-      photoUrl: null,
+      photoUrl: String(hit.wife_photo_url || '').trim() || null,
       marriedOutside: false,
     };
   } catch {
@@ -1149,11 +1156,26 @@ export async function loadSelfPathFacts(
             sons.push({ id: child.id, name });
           }
         });
+      const status = String(spouse?.status || '');
+      const isDivorced = spouseStatusImpliesDivorced(status);
+      const husbandRows = husbandId
+        ? await selectPublicRows<{ is_deceased?: boolean | null; deceased?: boolean | null }>(
+            `tree_children?id=eq.${husbandId}&select=is_deceased,deceased&limit=1`,
+          ).catch(() => [])
+        : [];
+      const husbandDeceased = Boolean(
+        husbandRows?.[0] &&
+          (husbandRows[0].is_deceased === true || husbandRows[0].deceased === true),
+      );
+      const isWidow = !isDivorced && (husbandDeceased || spouseStatusImpliesWidow(status));
       return {
         ...empty,
         spousePartnerName: husbandName || null,
         spousePartnerNames: husbandName ? [husbandName] : [],
         spouseRole: husbandName ? 'wife' : null,
+        isWidow,
+        isDivorced,
+        aidSituation: isWidow ? 'widow' : isDivorced ? 'divorced' : null,
         childNames,
         daughterNames,
         sons,

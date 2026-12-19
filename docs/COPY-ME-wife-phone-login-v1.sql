@@ -32,7 +32,6 @@ begin
   from public.tree_spouses s
   join public.tree_children h on h.id = s.husband_id
   where public.tree_wife_phone_key_v1(s.wife_phone) = v_key
-    and lower(btrim(coalesce(s.status, 'active'))) in ('', 'active')
     and s.wife_is_family_member is distinct from true
   order by s.updated_at desc nulls last, s.id desc
   limit 1;
@@ -369,6 +368,152 @@ begin
   end loop;
 end;
 $$;
+
+-- صورة الزوجة الخارجية لحسابها فقط، مثل صورة بنت العائلة.
+alter table public.tree_spouses add column if not exists wife_photo_url text;
+
+create or replace function public.tree_member_set_photo_v1(p_phone text, p_photo_url text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $fn$
+declare
+  v_digits text;
+  v_child_id bigint;
+  v_url text;
+  v_wife public.tree_spouses%rowtype;
+begin
+  v_digits := nullif(right(regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g'), 9), '');
+  if v_digits is null or char_length(v_digits) < 9 then
+    return false;
+  end if;
+
+  v_url := nullif(btrim(coalesce(p_photo_url, '')), '');
+  if v_url is not null then
+    if v_url !~* '^https?://' or char_length(v_url) > 2000 then
+      raise exception 'photo_url_invalid';
+    end if;
+  end if;
+
+  select mp.tree_child_id
+    into v_child_id
+  from public.member_profiles mp
+  where coalesce(mp.status, 'active') = 'active'
+    and right(regexp_replace(coalesce(mp.phone, ''), '[^0-9]', '', 'g'), 9) = v_digits
+    and mp.tree_child_id is not null
+  order by mp.updated_at desc nulls last, mp.id desc
+  limit 1;
+
+  if v_child_id is not null then
+    update public.tree_children c
+    set photo_url = v_url
+    where c.id = v_child_id;
+    return found;
+  end if;
+
+  v_wife := public.tree_active_wife_by_phone_v1(p_phone);
+  if v_wife.id is null then
+    return false;
+  end if;
+  update public.tree_spouses
+  set wife_photo_url = v_url, updated_at = now()
+  where id = v_wife.id;
+  return found;
+end;
+$fn$;
+
+-- بعد الدخول: الزوجة الخارجية ترى الشجرة كاملة مثل نساء العائلة. الزائر يبقى على الرجال فقط.
+create or replace function public.tree_member_lineage_children_v1(p_phone text)
+returns table(
+  id bigint,
+  branch_key text,
+  parent_name text,
+  name text,
+  child_name text,
+  birth_order integer,
+  birth_date_g text,
+  birth_date_h text,
+  birth_year integer,
+  death_date_g text,
+  death_date_h text,
+  city text,
+  area text,
+  is_deceased boolean,
+  deceased boolean,
+  gender text,
+  photo_url text
+)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $fn$
+declare
+  v_digits text;
+  v_id bigint;
+  v_gender text;
+  v_wife public.tree_spouses%rowtype;
+  v_female boolean := false;
+begin
+  v_digits := nullif(right(regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g'), 9), '');
+  if v_digits is null or char_length(v_digits) < 9 then
+    return;
+  end if;
+
+  select mp.tree_child_id
+    into v_id
+  from public.member_profiles mp
+  where coalesce(mp.status, 'active') = 'active'
+    and right(regexp_replace(coalesce(mp.phone, ''), '[^0-9]', '', 'g'), 9) = v_digits
+    and coalesce(mp.tree_child_id, 0) > 0
+  order by mp.updated_at desc nulls last, mp.id desc
+  limit 1;
+
+  if v_id is not null then
+    select c.gender into v_gender
+    from public.tree_children c
+    where c.id = v_id
+    limit 1;
+    v_female := lower(btrim(coalesce(v_gender, ''))) in (
+      'daughter', 'female', 'f', 'أنثى', 'انثى', 'ابنة', 'بنت'
+    );
+  else
+    v_wife := public.tree_active_wife_by_phone_v1(p_phone);
+    v_female := v_wife.id is not null;
+  end if;
+
+  if not v_female then
+    return;
+  end if;
+
+  return query
+    select
+      c.id,
+      c.branch_key,
+      coalesce(c.parent_name, to_jsonb(c)->>'parent'),
+      coalesce(c.name, c.child_name),
+      c.child_name,
+      nullif(to_jsonb(c)->>'birth_order', '')::integer,
+      nullif(btrim(coalesce(to_jsonb(c)->>'birth_date_g', '')), ''),
+      nullif(btrim(coalesce(to_jsonb(c)->>'birth_date_h', '')), ''),
+      nullif(to_jsonb(c)->>'birth_year', '')::integer,
+      nullif(btrim(coalesce(to_jsonb(c)->>'death_date_g', '')), ''),
+      nullif(btrim(coalesce(to_jsonb(c)->>'death_date_h', '')), ''),
+      c.city,
+      c.area,
+      c.is_deceased,
+      nullif(to_jsonb(c)->>'deceased', '')::boolean,
+      c.gender,
+      nullif(btrim(coalesce(to_jsonb(c)->>'photo_url', '')), '')
+    from public.tree_children c
+    order by c.id
+    limit 20000;
+end;
+$fn$;
+
+grant execute on function public.tree_member_set_photo_v1(text, text) to anon, authenticated;
+grant execute on function public.tree_member_lineage_children_v1(text) to anon, authenticated;
 
 revoke all on function public.tree_wife_phone_key_v1(text) from public;
 revoke all on function public.tree_active_wife_by_phone_v1(text) from public;

@@ -243,8 +243,9 @@ export function ProfileScreen({
     [inbox, activeOccasionIds],
   );
 
+  const memberCardId = Number(member?.tree_child_id || viewerPerson?.id || 0);
   const memberTreeRow = useMemo(() => {
-    const id = Number(member?.tree_child_id || 0);
+    const id = memberCardId;
     if (!id) return null;
     const fromPublic = childrenRows.find((row) => Number(row.id) === id) || null;
     const fromViewer = viewerPerson && Number(viewerPerson.id) === id ? viewerPerson : null;
@@ -255,7 +256,7 @@ export function ProfileScreen({
       };
     }
     return fromPublic || fromViewer;
-  }, [childrenRows, member?.tree_child_id, viewerPerson]);
+  }, [childrenRows, memberCardId, viewerPerson]);
 
   const branchName = useMemo(
     () => branches.find((branch) => branch.id === member?.branch_key)?.name ?? member?.branch_key ?? '',
@@ -263,8 +264,8 @@ export function ProfileScreen({
   );
 
   const isDelegateSession = member?.role === 'delegate' || member?.role === 'both';
-  const canOpenCard = Boolean(member?.tree_child_id && member?.branch_key);
-  const canManagePhoto = Number(member?.tree_child_id || 0) > 0;
+  const canOpenCard = Boolean(memberCardId && (member?.branch_key || viewerPerson?.branchKey));
+  const canManagePhoto = Boolean(memberCardId && (member?.phone || savedPhone));
   const photoUrl = localPhotoUrl || memberTreeRow?.photoUrl || null;
 
   useEffect(() => {
@@ -617,7 +618,7 @@ export function ProfileScreen({
   };
 
   const pickMemberPhoto = async () => {
-    const personId = Number(member?.tree_child_id || 0);
+    const personId = memberCardId;
     const phone = canonicalizePhone(member?.phone || savedPhone || '');
     if (!personId || !phone) {
       setStatus({ kind: 'error', text: 'تعذر تحديد عضويتك لحفظ الصورة.' });
@@ -759,7 +760,9 @@ export function ProfileScreen({
           {canOpenCard ? (
             <ActionButton
               label="فتح بطاقتي في الشجرة"
-              onPress={() => onOpenMemberCard(member.branch_key, member.tree_child_id)}
+              onPress={() =>
+                onOpenMemberCard(member.branch_key || viewerPerson?.branchKey || '', memberCardId)
+              }
               variant="secondary"
             />
           ) : null}
