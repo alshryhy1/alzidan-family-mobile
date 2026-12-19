@@ -154,6 +154,38 @@ function tripleExistsInLoadedTree(rows: TreeChild[], triple: string[], branch: s
   return rows.some((row) => personMatchesTriple(row, triple, branch));
 }
 
+/** زوجة محفوظة على زواج نشط في فرع زوجها، حتى لو لم تكن عقدة في الشجرة. */
+async function wifeNameMatchesBranch(triple: string[], branch: string) {
+  try {
+    const rows = await selectPublicRows<{
+      husband_id?: number;
+      wife_name?: string | null;
+      wife_lineage?: string | null;
+      wife_family_name?: string | null;
+      status?: string | null;
+    }>(
+      'tree_spouses?select=husband_id,wife_name,wife_lineage,wife_family_name,status&limit=500',
+    );
+    const husbands = await selectPublicRows<{ id?: number; branch_key?: string | null }>(
+      `tree_children?branch_key=eq.${encodeURIComponent(branch)}&select=id,branch_key&limit=5000`,
+    );
+    const branchIds = new Set(
+      (Array.isArray(husbands) ? husbands : []).map((row) => Number(row.id || 0)).filter(Boolean),
+    );
+    return (Array.isArray(rows) ? rows : []).some((row) => {
+      const status = String(row.status || 'active').trim().toLowerCase();
+      if (status && status !== 'active') return false;
+      if (!branchIds.has(Number(row.husband_id || 0))) return false;
+      const hay = foldArName(
+        [row.wife_name, row.wife_lineage, row.wife_family_name].filter(Boolean).join(' '),
+      );
+      return triple.every((token) => hay.includes(foldArName(token)));
+    });
+  } catch {
+    return false;
+  }
+}
+
 function memberPhoneRegisterRequestId() {
   const stamp = Date.now().toString(36).toUpperCase();
   const random = Math.random().toString(36).slice(2, 6).toUpperCase();
@@ -501,7 +533,8 @@ export function ProfileScreen({
       }
       if (inTree !== true) {
         const localHit = tripleExistsInLoadedTree(childrenRows, triple, branch);
-        if (inTree === false || !localHit) {
+        const wifeHit = localHit ? true : await wifeNameMatchesBranch(triple, branch);
+        if (!wifeHit && (inTree === false || !localHit)) {
           setStatus({
             kind: 'error',
             text: 'الاسم الثلاثي غير موجود في هذا الفرع. راجع الاسم والفرع — لن يُرسل الطلب.',

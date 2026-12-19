@@ -521,36 +521,110 @@ export async function loadMemberLineageChildren(phone: string): Promise<TreeChil
   }
 }
 
+function phoneTail(phone: string) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  return digits.length >= 9 ? digits.slice(-9) : '';
+}
+
+/** زوجة بلا عقدة شجرة: معرّف سالب = -spouse.id حتى لا يصطدم بمعرّف الزوج. */
+export function wifeViewerIdFromSpouse(spouseId: number) {
+  const id = Number(spouseId || 0);
+  return id > 0 ? -id : 0;
+}
+
+async function loadWifeViewerByPhone(phone: string): Promise<TreeChild | null> {
+  const tail = phoneTail(phone);
+  if (!tail) return null;
+  try {
+    const rows = await selectPublicRows<{
+      id?: number;
+      husband_id?: number;
+      wife_name?: string | null;
+      wife_family_name?: string | null;
+      wife_phone?: string | null;
+      status?: string | null;
+    }>(
+      'tree_spouses?select=id,husband_id,wife_name,wife_family_name,wife_phone,status&wife_phone=not.is.null&limit=500',
+    );
+    const hit = (Array.isArray(rows) ? rows : []).find((row) => {
+      const status = String(row.status || 'active').trim().toLowerCase();
+      if (status && status !== 'active') return false;
+      return phoneTail(String(row.wife_phone || '')) === tail;
+    });
+    if (!hit?.id) return null;
+    let branchKey = '';
+    const husbandId = Number(hit.husband_id || 0);
+    if (husbandId > 0) {
+      try {
+        const husbands = await selectPublicRows<{ branch_key?: string | null }>(
+          `tree_children?id=eq.${husbandId}&select=branch_key&limit=1`,
+        );
+        branchKey = String(husbands?.[0]?.branch_key || '').trim();
+      } catch {
+        branchKey = '';
+      }
+    }
+    const wifeName = [hit.wife_name, hit.wife_family_name]
+      .map((part) => String(part || '').trim())
+      .filter(Boolean)
+      .join(' ');
+    if (!wifeName) return null;
+    return {
+      id: wifeViewerIdFromSpouse(Number(hit.id)),
+      branchKey,
+      parentName: '',
+      name: wifeName,
+      birthOrder: null,
+      birthDateGregorian: null,
+      birthDateHijri: null,
+      birthYear: null,
+      city: null,
+      area: null,
+      isDeceased: null,
+      gender: 'daughter',
+      photoUrl: null,
+      marriedOutside: false,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function loadMemberViewerPerson(phone: string): Promise<TreeChild | null> {
   const digits = String(phone || '').replace(/\D/g, '');
   if (digits.length < 9) return null;
-  const data = await callPublicRpc<MemberViewerRpcRow[] | MemberViewerRpcRow>(
-    'tree_member_viewer_v1',
-    { p_phone: phone },
-  );
-  const row = Array.isArray(data) ? data[0] : data;
-  if (!row?.id) return null;
+  try {
+    const data = await callPublicRpc<MemberViewerRpcRow[] | MemberViewerRpcRow>(
+      'tree_member_viewer_v1',
+      { p_phone: phone },
+    );
+    const row = Array.isArray(data) ? data[0] : data;
+    if (row?.id) {
+      const person = mapMemberViewerRow(row);
+      if (person.marriedOutside == null) {
+        try {
+          const flagRows = await selectPublicRows<{ married_outside?: boolean | null }>(
+            `tree_children?id=eq.${person.id}&select=married_outside&limit=1`,
+          );
+          const flagRow = Array.isArray(flagRows) ? flagRows[0] : null;
+          if (flagRow && typeof flagRow.married_outside === 'boolean') {
+            person.marriedOutside = flagRow.married_outside;
+          }
+        } catch {
+          // العمود قد لا يكون موجوداً بعد.
+        }
+      }
+      return person;
+    }
+  } catch {
+    // الزوجة بلا عقدة شجرة، أو الدالة تشترط جهازاً موثّقاً.
+  }
+  return loadWifeViewerByPhone(phone);
+}
+
+function mapMemberViewerRow(row: MemberViewerRpcRow): TreeChild {
   const name = String(row.child_name || '').trim();
   const parentName = String(row.parent_name || '').trim();
-  let marriedOutside =
-    row.married_outside === true
-      ? true
-      : row.married_outside === false
-        ? false
-        : null;
-  if (marriedOutside == null) {
-    try {
-      const flagRows = await selectPublicRows<{ married_outside?: boolean | null }>(
-        `tree_children?id=eq.${Number(row.id)}&select=married_outside&limit=1`,
-      );
-      const flagRow = Array.isArray(flagRows) ? flagRows[0] : null;
-      if (flagRow && typeof flagRow.married_outside === 'boolean') {
-        marriedOutside = flagRow.married_outside;
-      }
-    } catch {
-      marriedOutside = null;
-    }
-  }
   return {
     id: Number(row.id),
     branchKey: String(row.branch_key || ''),
@@ -565,7 +639,8 @@ export async function loadMemberViewerPerson(phone: string): Promise<TreeChild |
     isDeceased: null,
     gender: row.gender ?? null,
     photoUrl: String(row.photo_url || '').trim() || null,
-    marriedOutside,
+    marriedOutside:
+      row.married_outside === true ? true : row.married_outside === false ? false : null,
   };
 }
 
@@ -1032,6 +1107,60 @@ export async function loadSelfPathFacts(
   };
   const id = Number(viewer?.id || 0);
   if (!id || !viewer) return empty;
+
+  // زوجة من خارج الشجرة: البطاقة من صف الزواج، والزوج هو شريكها.
+  if (id < 0) {
+    const spouseId = Math.abs(id);
+    try {
+      const spouseRows = await selectPublicRows<SpouseApiRow & { wife_phone?: string | null }>(
+        `tree_spouses?id=eq.${spouseId}&select=id,husband_id,wife_name,wife_lineage,wife_is_family_member,wife_branch_key,status&limit=1`,
+      );
+      const spouse = mapSpouseRow((Array.isArray(spouseRows) ? spouseRows[0] : null) || {});
+      const husbandId = Number(spouse?.husbandId || 0);
+      let husbandName = '';
+      if (husbandId > 0) {
+        const local = children.find((row) => Number(row.id) === husbandId);
+        husbandName = local ? leafPersonName(local.name) : '';
+        if (!husbandName) {
+          const husbands = await selectPublicRows<{ name?: string | null; child_name?: string | null }>(
+            `tree_children?id=eq.${husbandId}&select=name,child_name&limit=1`,
+          );
+          husbandName = leafPersonName(String(husbands?.[0]?.child_name || husbands?.[0]?.name || ''));
+        }
+      }
+      const links = await loadMotherLinksForSpouseIds([spouseId]);
+      const childNames: string[] = [];
+      const daughterNames: string[] = [];
+      const sons: { id: number; name: string }[] = [];
+      const daughters: { id: number; name: string }[] = [];
+      links
+        .filter((row) => isConfirmedMotherLink(row.confidence))
+        .forEach((row) => {
+          const child = children.find((person) => Number(person.id) === Number(row.childId));
+          const name = child ? leafPersonName(child.name) : '';
+          if (!name || !child?.id) return;
+          if (isPublicLineageHiddenPerson(child)) {
+            daughterNames.push(name);
+            daughters.push({ id: child.id, name });
+          } else {
+            childNames.push(name);
+            sons.push({ id: child.id, name });
+          }
+        });
+      return {
+        ...empty,
+        spousePartnerName: husbandName || null,
+        spousePartnerNames: husbandName ? [husbandName] : [],
+        spouseRole: husbandName ? 'wife' : null,
+        childNames,
+        daughterNames,
+        sons,
+        daughters,
+      };
+    } catch {
+      return empty;
+    }
+  }
 
   let marriedOutsideFlag = viewer.marriedOutside === true;
   try {
