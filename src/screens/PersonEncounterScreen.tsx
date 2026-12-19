@@ -301,6 +301,7 @@ export function PersonEncounterScreen({
           buildSelfPathRings(person, {
             motherName: facts.motherName,
             spousePartnerName: facts.spousePartnerName,
+            spousePartnerNames: facts.spousePartnerNames,
             spouseRole: facts.spouseRole,
             marriedOutside: Boolean(facts.marriedOutside),
             siblingNames: siblingNames.filter((name) => !sisterSet.has(name)),

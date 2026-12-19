@@ -17,6 +17,8 @@ export type SelfPathRing = {
 export type SelfPathFacts = {
   motherName?: string | null;
   spousePartnerName?: string | null;
+  /** All current partners. A husband may have more than one active wife. */
+  spousePartnerNames?: string[] | null;
   /** Viewer's role on the spouse row, not a gender experience. */
   spouseRole?: 'husband' | 'wife' | null;
   /** Married outside the family — show label, never husband name. */
@@ -224,12 +226,21 @@ export function buildSelfPathRings(self: TreeChild, facts: SelfPathFacts): SelfP
       ring: 'متزوجة من خارج العائلة',
       detail: 'بدون إظهار اسم الزوج',
     });
-  } else if (facts.spousePartnerName) {
-    rings.push({
-      key: 'marriage',
-      ring: facts.spouseRole === 'wife' ? 'زوجي' : 'زوجتي',
-      detail: facts.spousePartnerName,
-    });
+  } else {
+    const partners = (facts.spousePartnerNames || [])
+      .map((name) => String(name || '').trim())
+      .filter(Boolean);
+    const detail = partners.length
+      ? partners.join(' · ')
+      : String(facts.spousePartnerName || '').trim();
+    if (detail) {
+      const manyWives = facts.spouseRole !== 'wife' && partners.length > 1;
+      rings.push({
+        key: 'marriage',
+        ring: facts.spouseRole === 'wife' ? 'زوجي' : manyWives ? 'زوجاتي' : 'زوجتي',
+        detail,
+      });
+    }
   }
   if (facts.childNames.length) {
     rings.push({

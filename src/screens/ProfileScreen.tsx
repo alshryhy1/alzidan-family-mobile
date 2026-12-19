@@ -154,6 +154,40 @@ function tripleExistsInLoadedTree(rows: TreeChild[], triple: string[], branch: s
   return rows.some((row) => personMatchesTriple(row, triple, branch));
 }
 
+/** أي زوجة من خارج العائلة، زواجها نشط وزوجها في فرع الطلب. */
+async function wifeNameMatchesBranch(triple: string[], branch: string) {
+  try {
+    const rows = await selectPublicRows<{
+      husband_id?: number;
+      wife_name?: string | null;
+      wife_lineage?: string | null;
+      wife_family_name?: string | null;
+      wife_is_family_member?: boolean | null;
+      status?: string | null;
+    }>(
+      'tree_spouses?select=husband_id,wife_name,wife_lineage,wife_family_name,wife_is_family_member,status&limit=500',
+    );
+    const husbands = await selectPublicRows<{ id?: number; branch_key?: string | null }>(
+      `tree_children?branch_key=eq.${encodeURIComponent(branch)}&select=id,branch_key&limit=5000`,
+    );
+    const branchIds = new Set(
+      (Array.isArray(husbands) ? husbands : []).map((row) => Number(row.id || 0)).filter(Boolean),
+    );
+    return (Array.isArray(rows) ? rows : []).some((row) => {
+      const status = String(row.status || 'active').trim().toLowerCase();
+      if (status && status !== 'active') return false;
+      if (row.wife_is_family_member === true) return false;
+      if (!branchIds.has(Number(row.husband_id || 0))) return false;
+      const hay = foldArName(
+        [row.wife_name, row.wife_lineage, row.wife_family_name].filter(Boolean).join(' '),
+      );
+      return triple.every((token) => hay.includes(foldArName(token)));
+    });
+  } catch {
+    return false;
+  }
+}
+
 function memberPhoneRegisterRequestId() {
   const stamp = Date.now().toString(36).toUpperCase();
   const random = Math.random().toString(36).slice(2, 6).toUpperCase();
@@ -209,8 +243,9 @@ export function ProfileScreen({
     [inbox, activeOccasionIds],
   );
 
+  const memberCardId = Number(member?.tree_child_id || viewerPerson?.id || 0);
   const memberTreeRow = useMemo(() => {
-    const id = Number(member?.tree_child_id || 0);
+    const id = memberCardId;
     if (!id) return null;
     const fromPublic = childrenRows.find((row) => Number(row.id) === id) || null;
     const fromViewer = viewerPerson && Number(viewerPerson.id) === id ? viewerPerson : null;
@@ -221,7 +256,7 @@ export function ProfileScreen({
       };
     }
     return fromPublic || fromViewer;
-  }, [childrenRows, member?.tree_child_id, viewerPerson]);
+  }, [childrenRows, memberCardId, viewerPerson]);
 
   const branchName = useMemo(
     () => branches.find((branch) => branch.id === member?.branch_key)?.name ?? member?.branch_key ?? '',
@@ -229,8 +264,8 @@ export function ProfileScreen({
   );
 
   const isDelegateSession = member?.role === 'delegate' || member?.role === 'both';
-  const canOpenCard = Boolean(member?.tree_child_id && member?.branch_key);
-  const canManagePhoto = Number(member?.tree_child_id || 0) > 0;
+  const canOpenCard = Boolean(memberCardId && (member?.branch_key || viewerPerson?.branchKey));
+  const canManagePhoto = Boolean(memberCardId && (member?.phone || savedPhone));
   const photoUrl = localPhotoUrl || memberTreeRow?.photoUrl || null;
 
   useEffect(() => {
@@ -501,7 +536,8 @@ export function ProfileScreen({
       }
       if (inTree !== true) {
         const localHit = tripleExistsInLoadedTree(childrenRows, triple, branch);
-        if (inTree === false || !localHit) {
+        const wifeHit = localHit ? true : await wifeNameMatchesBranch(triple, branch);
+        if (!wifeHit && (inTree === false || !localHit)) {
           setStatus({
             kind: 'error',
             text: 'الاسم الثلاثي غير موجود في هذا الفرع. راجع الاسم والفرع — لن يُرسل الطلب.',
@@ -582,7 +618,7 @@ export function ProfileScreen({
   };
 
   const pickMemberPhoto = async () => {
-    const personId = Number(member?.tree_child_id || 0);
+    const personId = memberCardId;
     const phone = canonicalizePhone(member?.phone || savedPhone || '');
     if (!personId || !phone) {
       setStatus({ kind: 'error', text: 'تعذر تحديد عضويتك لحفظ الصورة.' });
@@ -724,7 +760,9 @@ export function ProfileScreen({
           {canOpenCard ? (
             <ActionButton
               label="فتح بطاقتي في الشجرة"
-              onPress={() => onOpenMemberCard(member.branch_key, member.tree_child_id)}
+              onPress={() =>
+                onOpenMemberCard(member.branch_key || viewerPerson?.branchKey || '', memberCardId)
+              }
               variant="secondary"
             />
           ) : null}

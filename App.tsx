@@ -450,11 +450,8 @@ function AppChrome() {
           : session?.displayName || null;
         setMemberGreeting(name);
         setMemberBranchKey(session?.branchKey || hiddenViewer?.branchKey || null);
-        setMemberTreeChildId(
-          Number.isFinite(Number(session?.treeChildId))
-            ? Number(session?.treeChildId)
-            : hiddenViewer?.id || null,
-        );
+        const sessionTreeId = Number(session?.treeChildId || 0);
+        setMemberTreeChildId(sessionTreeId || hiddenViewer?.id || null);
         setMemberViewerPerson(hiddenViewer || child || null);
         setMemberPhoneForRequests(phone);
         rememberPushPhone(phone)

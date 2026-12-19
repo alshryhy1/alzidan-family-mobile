@@ -11,11 +11,12 @@ export function isSafePersonPhotoUrl(url?: string | null) {
 export async function uploadMemberPhoto(asset: ImagePickerAsset, personId: number) {
   const id = Number(personId || 0);
   if (!id) throw new Error('تعذر تحديد الشخص.');
+  const folder = id < 0 ? `wife-${Math.abs(id)}` : String(id);
   const converted = await ImageManipulator.manipulateAsync(asset.uri, [], {
     compress: 0.86,
     format: ImageManipulator.SaveFormat.JPEG,
   });
-  const path = `person-photos/${id}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
+  const path = `person-photos/${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
   return uploadPublicFileUri('event-media', path, converted.uri, 'image/jpeg');
 }
 
