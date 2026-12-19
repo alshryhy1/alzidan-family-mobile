@@ -88,10 +88,29 @@ assert(
 );
 
 const quranScreen = readFileSync(join(root, 'src/screens/QuranScreen.tsx'), 'utf8');
+const sceneShell = readFileSync(join(root, 'src/components/scene/SceneShell.tsx'), 'utf8');
 assert(quranScreen.includes('QURAN_RECITERS'), 'شاشة المصحف تعرض اختيار القارئ');
 assert(quranScreen.includes('سعود الشريم') || reciterSrc.includes('سعود الشريم'), 'اسم الشريم ظاهر للقارئ');
 assert(quranScreen.includes('رجوع للنبض'), 'زر خروج للنبض من المصحف');
-assert(quranScreen.includes('goHome'), 'الخروج يوقف التلاوة ويعود للنبض');
+assert(quranScreen.includes('goHome'), 'الخروج يعود للنبض');
+assert(
+  /goHome\s*=\s*\(\)\s*=>\s*\{[^}]*onBack\(\);/s.test(quranScreen) &&
+    !/goHome\s*=\s*\(\)\s*=>\s*\{[^}]*stopReciter/s.test(quranScreen),
+  'الخروج لا يوقف التلاوة — تبقى في الخلفية',
+);
+assert(quranScreen.includes('onSwipeBack='), 'المصحف يفعّل السحب للرجوع');
+assert(sceneShell.includes('onSwipeBack'), 'غلاف الشاشة يدعم السحب يمين/يسار للرجوع');
+assert(sceneShell.includes('useSwipeBack'), 'السحب عبر useSwipeBack على جذر الشاشة');
+const swipeHook = readFileSync(join(root, 'src/hooks/useSwipeBack.ts'), 'utf8');
+assert(swipeHook.includes('PanResponder'), 'خطاف السحب يستخدم PanResponder');
+assert(
+  quranScreen.includes('styles.ayahText') &&
+    quranScreen.includes('styles.ayahNum') &&
+    !/<Text style=\{styles\.ayahText\}>\{ayah\}<Text style=\{styles\.ayahNum\}>/.test(quranScreen),
+  'الآية ورقمها نصّان منفصلان بلا تداخل (منع الطمس)',
+);
+assert(reciterSrc.includes('shouldPlayInBackground: true'), 'وضع الصوت يدعم التلاوة في الخلفية');
+assert(reciterSrc.includes('keepAudioSessionActive: true'), 'جلسة الصوت تبقى نشطة بعد القفل');
 assert(quranScreen.includes('hardwareBackPress'), 'زر الرجوع في الجهاز يخرج من السورة ثم المصحف');
 
 if (process.exitCode) {

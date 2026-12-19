@@ -169,6 +169,7 @@ export function AidRequestScreen({
           <Text style={styles.back}>رجوع</Text>
         </Pressable>
       }
+      onSwipeBack={onBack}
       onRefresh={() => void refresh()}
       subtitle={
         pane === 'help'

@@ -253,6 +253,7 @@ export function FamilyBoardScreen({
           <Text style={styles.back}>{pane === 'list' ? 'رجوع للنبض' : 'رجوع'}</Text>
         </Pressable>
       }
+      onSwipeBack={heroBack}
       onRefresh={() => void reload()}
       refreshing={loading}
       subtitle={subtitle}

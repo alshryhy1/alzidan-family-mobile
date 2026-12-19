@@ -406,6 +406,7 @@ export function TreeScreen({
           <Text style={styles.heroInvite}>اختر فرعًا لتفتح تسلسله.</Text>
         )
       }
+      onSwipeBack={onBackToHouses}
       onRefresh={onRetry}
       refreshing={loading}
       subtitle="الفرع كامل أمامك. التمرير يكفي، والضغط يفتح اللقاء."

@@ -29,11 +29,23 @@ type AudioPlayer = {
   remove?: () => void;
   release?: () => void;
   addListener?: (event: 'playbackStatusUpdate', listener: (status: AudioStatus) => void) => { remove: () => void };
+  setActiveForLockScreen?: (
+    active: boolean,
+    metadata?: { title?: string; artist?: string; albumTitle?: string },
+  ) => void;
+  clearLockScreenControls?: () => void;
 };
 
 type AudioModule = {
-  setAudioModeAsync: (mode: { playsInSilentMode: boolean }) => Promise<void>;
-  createAudioPlayer: (source: string | { uri: string }) => AudioPlayer;
+  setAudioModeAsync: (mode: {
+    playsInSilentMode: boolean;
+    shouldPlayInBackground?: boolean;
+    interruptionMode?: 'doNotMix' | 'duckOthers' | 'mixWithOthers';
+  }) => Promise<void>;
+  createAudioPlayer: (
+    source: string | { uri: string },
+    options?: { keepAudioSessionActive?: boolean },
+  ) => AudioPlayer;
 };
 
 let player: AudioPlayer | null = null;
@@ -174,6 +186,18 @@ export async function downloadReciterSurah(
   throw lastError instanceof Error ? lastError : new Error('تعذر تحميل التلاوة.');
 }
 
+function clearLockScreen() {
+  try {
+    player?.clearLockScreenControls?.();
+  } catch {
+    try {
+      player?.setActiveForLockScreen?.(false);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
 export function stopReciter() {
   statusSub?.remove();
   statusSub = null;
@@ -182,6 +206,7 @@ export function stopReciter() {
     playingReciter = null;
     return;
   }
+  clearLockScreen();
   try {
     player.pause();
   } catch {
@@ -215,15 +240,32 @@ export async function playReciterSurah(
   if (!local) throw new Error('تعذر قراءة الملف.');
   const ready = await reciterIsDownloaded(surah, id);
   if (!ready) throw new Error('حمّل التلاوة مرة واحدة ثم تُقرأ بلا نت.');
-  await audio.setAudioModeAsync({ playsInSilentMode: true });
+  await audio.setAudioModeAsync({
+    playsInSilentMode: true,
+    shouldPlayInBackground: true,
+    interruptionMode: 'doNotMix',
+  });
   stopReciter();
-  player = audio.createAudioPlayer({ uri: local });
+  // keepAudioSessionActive: session stays up across pause/finish so lock/background keep audio.
+  player = audio.createAudioPlayer(
+    { uri: local },
+    { keepAudioSessionActive: true },
+  );
   playingSurah = surah;
   playingReciter = id;
   statusSub =
     player.addListener?.('playbackStatusUpdate', (status) => {
       if (status?.didJustFinish) stopReciter();
     }) || null;
+  try {
+    player.setActiveForLockScreen?.(true, {
+      title: `سورة ${surah}`,
+      artist: reciterName(id),
+      albumTitle: 'المصحف الشريف',
+    });
+  } catch {
+    /* lock screen controls optional */
+  }
   player.play();
 }
 
@@ -233,6 +275,12 @@ export function pauseReciter() {
   } catch {
     /* ignore */
   }
+  // Keep playingSurah so UI can resume; clear only on stopReciter.
   playingSurah = 0;
   playingReciter = null;
+}
+
+/** True while a player exists (even if paused). */
+export function reciterHasPlayer() {
+  return Boolean(player);
 }

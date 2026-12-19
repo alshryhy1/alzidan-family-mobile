@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 
+import { useSwipeBack } from '../../hooks/useSwipeBack';
 import { spacing, typography, type ThemePalette } from '../../theme';
 import { useThemePalette } from '../../theme/ThemeContext';
 import { formatHeaderToday, formatHeaderTodayNumeric } from '../../utils/headerToday';
@@ -24,6 +25,8 @@ type SceneShellProps = PropsWithChildren<{
   brandAccessory?: ReactNode;
   onRefresh?: () => void;
   refreshing?: boolean;
+  /** Horizontal swipe (left or right) runs the same action as the back button. */
+  onSwipeBack?: () => void;
 }>;
 
 const HERO_HERITAGE: Record<SceneVariant, readonly [string, string, string]> = {
@@ -274,18 +277,21 @@ export function SceneShell({
   children,
   onRefresh,
   refreshing = false,
+  onSwipeBack,
 }: SceneShellProps) {
   const p = useThemePalette();
   const styles = useMemo(() => shellStyles(p), [p]);
   const insets = useSafeAreaInsets();
   const gradient = heroColors(p, variant);
+  const swipeBackHandlers = useSwipeBack(onSwipeBack);
 
   return (
-    <View style={styles.root}>
+    <View style={styles.root} {...(swipeBackHandlers || null)}>
       <StatusBar style="light" />
       <ScrollView
         bounces
         contentContainerStyle={styles.scroll}
+        directionalLockEnabled={Boolean(onSwipeBack)}
         keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled"
         refreshControl={

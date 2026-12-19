@@ -74,6 +74,10 @@ assert(bridge.includes('WidgetCenter.shared.reloadAllTimelines()'), 'الجسر 
 const widget = read('ios/AlzidanFamilyWidget/AlzidanFamilyWidget.swift');
 assert(widget.includes('static let feminine'), 'الودجت فيه ثيم موف');
 assert(widget.includes('id == "feminine" ? feminine : heritage'), 'الودجت يختار الموف من App Group');
+assert(widget.includes('isFinjalStillOpen'), 'الودجت يظهر الفنجال من وقت النشر لا من show_at');
+assert(widget.includes('duration_hours'), 'الودجت يقرأ مدة الفنجال من details');
+assert(widget.includes('☕️'), 'أيقونة فنجال في الودجت');
+assert(widget.includes('normalizeHostName'), 'الودجت ينظّف عند من اسم المضيف');
 const [r, g, b] = hexToRgbParts(femininePalette.heroDeep);
 assert(
   widget.includes(`red: ${r} / 255`) && widget.includes(`green: ${g} / 255`) && widget.includes(`blue: ${b} / 255`),

@@ -4,6 +4,7 @@ import {
 } from '../services/occasionInteractions';
 import type { FamilyEvent } from '../types';
 import { isDeathEventType, isHealthEventType } from './eventVisibility';
+import { formatSinceVisitOccasionCopy } from './pulseOccasionHost';
 
 export type SinceVisitTarget = 'events' | 'profile';
 
@@ -45,14 +46,8 @@ function eventKind(event: FamilyEvent): 'death' | 'health' | 'happy' {
 }
 
 function eventCopy(event: FamilyEvent): { title: string; subtitle: string } {
-  const person = String(event.person || '').trim();
-  const kind = eventKind(event);
-  if (kind === 'death') return { title: 'عزاء', subtitle: person || String(event.title || '').trim() };
-  if (kind === 'health') return { title: 'اطمئنان', subtitle: person || String(event.title || '').trim() };
-  return {
-    title: String(event.title || 'مناسبة').trim() || 'مناسبة',
-    subtitle: person,
-  };
+  // Same type + person wording as حاضرون اليوم / عند أهلك for every family.
+  return formatSinceVisitOccasionCopy(event);
 }
 
 export function countNewEvents(events: FamilyEvent[], seenAt: number): number {

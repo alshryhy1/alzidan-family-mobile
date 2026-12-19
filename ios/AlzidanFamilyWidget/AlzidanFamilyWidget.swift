@@ -19,6 +19,8 @@ struct FamilyEvent: Identifiable {
     let endAt: Date?
     let showBeforeDays: Int
     let manualHidden: Bool
+    /// Finjal window length from publish time (hours). Same as app `duration_hours`.
+    let durationHours: Int
 
     init(
         rawType: String,
@@ -31,19 +33,21 @@ struct FamilyEvent: Identifiable {
         showAt: Date? = nil,
         endAt: Date? = nil,
         showBeforeDays: Int = 3,
-        manualHidden: Bool = false
+        manualHidden: Bool = false,
+        durationHours: Int = 4
     ) {
         let cleanType = rawType.trimmingCharacters(in: .whitespacesAndNewlines)
         self.rawType = cleanType
         self.typeLabel = EventArabic.typeLabel(cleanType)
         self.icon = EventArabic.icon(for: cleanType)
-        self.name = name
+        self.name = EventArabic.normalizeHostName(name)
         self.createdAt = createdAt
         self.showDays = EventVisibility.clampShowDays(showDays)
         self.showAt = showAt
         self.endAt = endAt
         self.showBeforeDays = EventVisibility.clampShowBeforeDays(showBeforeDays)
         self.manualHidden = manualHidden
+        self.durationHours = EventVisibility.clampFinjalHours(durationHours)
 
         let parsed = EventDateFormatter.resolve(dateLabel: dateLabel, eventDateISO: eventDateISO)
         self.sortDate = parsed.sortDate
@@ -54,7 +58,22 @@ struct FamilyEvent: Identifiable {
     }
 
     var dateLine: String {
-        EventDateFormatter.pairLine(hijri: hijriDisplay, gregorian: gregorianDisplay, fallback: dateText)
+        if EventVisibility.isFinjal(rawType) { return "" }
+        return EventDateFormatter.pairLine(hijri: hijriDisplay, gregorian: gregorianDisplay, fallback: dateText)
+    }
+
+    /// «عند ابو هيثم» for invitation hosts; bare name otherwise.
+    var personLine: String {
+        guard !name.isEmpty, name != "بدون اسم" else { return "" }
+        if EventVisibility.personUsesInda(rawType) { return "عند \(name)" }
+        return name
+    }
+
+    /// One line matching the app Pulse headline.
+    var headline: String {
+        let person = personLine
+        if person.isEmpty { return "\(icon) \(typeLabel)" }
+        return "\(icon) \(typeLabel) · \(person)"
     }
 }
 
@@ -355,18 +374,32 @@ enum EventArabic {
 
     static func icon(for type: String) -> String {
         let key = normalizedKey(type)
+        if key.hasPrefix("finjal_") { return "☕️" }
         if key == "aqiqa" || key == "birth" { return "👶" }
         if key == "marriage" || key == "wedding" || key == "contract" { return "💍" }
         if key == "graduation" || key == "graduation_notice" { return "🎓" }
         if key == "gathering" || key == "family_meetup" || key == "feast"
-            || key == "dinner" || key == "lunch"
-            || key.hasPrefix("finjal_") { return "🎉" }
+            || key == "dinner" || key == "lunch" { return "🎉" }
         if key == "promotion" || key == "promotion_notice" || key == "success"
             || key == "achievement" || key == "appointment" { return "⭐️" }
         if key == "new_house" { return "🏠" }
         if key == "death" || key == "condolence" { return "🕊️" }
         if healthKeys.contains(key) { return "🤲" }
         return "📌"
+    }
+
+    /// Strip a leading «عند» so the widget can add it once, matching the app.
+    static func normalizeHostName(_ raw: String) -> String {
+        var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        while s.contains("  ") { s = s.replacingOccurrences(of: "  ", with: " ") }
+        let prefixes = ["عند ", "فى ", "في "]
+        for p in prefixes {
+            if s.hasPrefix(p) {
+                s = String(s.dropFirst(p.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+                break
+            }
+        }
+        return s
     }
 }
 
@@ -619,8 +652,53 @@ enum EventVisibility {
         return createdAt.timeIntervalSince1970 >= now.timeIntervalSince1970 - maxAge
     }
 
+    static func isFinjal(_ type: String) -> Bool {
+        EventArabic.normalizedKey(type).hasPrefix("finjal_")
+    }
+
+    static let hostIndaTypes: Set<String> = [
+        "feast", "gathering", "family_meetup", "dinner", "lunch", "general",
+        "finjal_asr", "finjal_isha", "finjal_hawlna",
+    ]
+
+    static func personUsesInda(_ type: String) -> Bool {
+        let key = EventArabic.normalizedKey(type)
+        return isFinjal(key) || hostIndaTypes.contains(key)
+    }
+
+    static func clampFinjalHours(_ value: Int?) -> Int {
+        let allowed = [2, 3, 4, 6, 8, 12]
+        guard let value else { return 4 }
+        if allowed.contains(value) { return value }
+        return allowed.min(by: { abs($0 - value) < abs($1 - value) }) ?? 4
+    }
+
+    static func durationHours(fromDetails details: [String: Any]?) -> Int {
+        if let n = details?["duration_hours"] as? Int { return clampFinjalHours(n) }
+        if let n = details?["durationHours"] as? Int { return clampFinjalHours(n) }
+        if let s = details?["duration_hours"] as? String, let n = Int(s.trimmingCharacters(in: .whitespacesAndNewlines)) {
+            return clampFinjalHours(n)
+        }
+        if let s = details?["durationHours"] as? String, let n = Int(s.trimmingCharacters(in: .whitespacesAndNewlines)) {
+            return clampFinjalHours(n)
+        }
+        return 4
+    }
+
+    /// Same as app: live from publish for duration_hours, ignore distant event_date / show_at.
+    static func isFinjalStillOpen(_ event: FamilyEvent, now: Date = Date()) -> Bool {
+        guard let createdAt = event.createdAt else { return false }
+        let hours = clampFinjalHours(event.durationHours)
+        let end = createdAt.addingTimeInterval(TimeInterval(hours * 60 * 60))
+        return now >= createdAt && now < end
+    }
+
     static func isPubliclyVisible(_ event: FamilyEvent, now: Date = Date()) -> Bool {
         if event.manualHidden { return false }
+        // فنجال: من وقت النشر لساعات المدة — لا تنتظر event_date / show_at البعيدة.
+        if isFinjal(event.rawType) {
+            return isFinjalStillOpen(event, now: now)
+        }
         if isDeath(event.rawType) {
             return isWithinDaysFromEventDay(event, keepDays: deathKeepDays, now: now)
         }
@@ -727,6 +805,7 @@ struct Provider: TimelineProvider {
     }
 
     /// One family news item and one occasion when both exist, so news is not buried under a distant date.
+    /// Open فنجال always wins the occasion slot — it is live now, not a dated invitation.
     private static func composePulse(_ all: [FamilyEvent]) -> [FamilyEvent] {
         func isNewsLane(_ event: FamilyEvent) -> Bool {
             EventVisibility.isNewsNotice(event.rawType)
@@ -737,9 +816,14 @@ struct Provider: TimelineProvider {
             ($0.createdAt ?? .distantPast) > ($1.createdAt ?? .distantPast)
         }
         let occasions = all.filter { !isNewsLane($0) }.sorted(by: sortEvents)
+        let openFinjal = occasions.first { EventVisibility.isFinjal($0.rawType) }
         var out: [FamilyEvent] = []
         if let firstNews = news.first { out.append(firstNews) }
-        if let firstOccasion = occasions.first { out.append(firstOccasion) }
+        if let finjal = openFinjal {
+            out.append(finjal)
+        } else if let firstOccasion = occasions.first {
+            out.append(firstOccasion)
+        }
         if out.isEmpty { return Array(all.prefix(2)) }
         return out
     }
@@ -869,7 +953,8 @@ struct Provider: TimelineProvider {
                     showAt: showAt,
                     endAt: endAt,
                     showBeforeDays: EventVisibility.readShowBeforeDays(row: row, details: detailsObj),
-                    manualHidden: EventVisibility.isManualHidden(row: row, details: detailsObj)
+                    manualHidden: EventVisibility.isManualHidden(row: row, details: detailsObj),
+                    durationHours: EventVisibility.durationHours(fromDetails: detailsObj)
                 )
                 guard EventVisibility.isPubliclyVisible(event, now: now) else { return nil }
                 return event
@@ -969,6 +1054,12 @@ struct Provider: TimelineProvider {
     }
 
     private static func sortEvents(_ lhs: FamilyEvent, _ rhs: FamilyEvent) -> Bool {
+        let leftFinjal = EventVisibility.isFinjal(lhs.rawType)
+        let rightFinjal = EventVisibility.isFinjal(rhs.rawType)
+        if leftFinjal != rightFinjal { return leftFinjal }
+        if leftFinjal && rightFinjal {
+            return (lhs.createdAt ?? .distantPast) > (rhs.createdAt ?? .distantPast)
+        }
         switch (lhs.sortDate, rhs.sortDate) {
         case let (left?, right?):
             if left != right { return left < right }
@@ -1028,13 +1119,21 @@ enum ArabicRelativeDays {
 
 extension FamilyEvent {
     var statusText: String {
+        if EventVisibility.isFinjal(rawType) {
+            return headline
+        }
         if EventVisibility.isNewsNotice(rawType) || EventVisibility.isHealth(rawType) || EventVisibility.isDeath(rawType) {
-            return typeLabel
+            let person = personLine
+            return person.isEmpty ? typeLabel : "\(typeLabel) · \(person)"
         }
         guard let days = daysLeft else {
-            return typeLabel
+            let person = personLine
+            return person.isEmpty ? typeLabel : "\(typeLabel) · \(person)"
         }
-        return "\(typeLabel) — \(ArabicRelativeDays.untilEvent(days))"
+        let when = ArabicRelativeDays.untilEvent(days)
+        let person = personLine
+        if person.isEmpty { return "\(typeLabel) — \(when)" }
+        return "\(typeLabel) · \(person) — \(when)"
     }
 
     func daysLeftText(prefix: String) -> String {
@@ -1397,20 +1496,22 @@ struct AlzidanFamilyWidgetEntryView: View {
     @ViewBuilder
     private func widgetEventBlock(_ event: FamilyEvent, titleSize: Font, nameSize: Font, dateSize: Font) -> some View {
         VStack(alignment: .trailing, spacing: 1) {
-            Text(event.statusText)
+            Text(event.headline)
                 .font(titleSize)
                 .fontWeight(.bold)
                 .foregroundStyle(chrome.gold)
                 .multilineTextAlignment(.trailing)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .lineLimit(2)
+                .minimumScaleFactor(0.75)
 
-            Text(event.name)
-                .font(nameSize)
-                .fontWeight(.semibold)
-                .opacity(0.8)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+            if !EventVisibility.isFinjal(event.rawType), !event.personLine.isEmpty {
+                Text(event.personLine)
+                    .font(nameSize)
+                    .fontWeight(.semibold)
+                    .opacity(0.8)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
 
             if !event.dateLine.isEmpty {
                 Text(event.dateLine)
@@ -1449,12 +1550,12 @@ struct AlzidanFamilyWidgetEntryView: View {
 
             if let event = pulseMoment {
                 Spacer(minLength: 4)
-                Text(event.name)
+                Text(event.personLine.isEmpty ? event.typeLabel : event.personLine)
                     .font(.system(size: 17, weight: .heavy))
                     .multilineTextAlignment(.trailing)
                     .lineLimit(2)
                     .minimumScaleFactor(0.75)
-                Text(event.statusText)
+                Text(event.headline)
                     .font(.caption)
                     .fontWeight(.bold)
                     .foregroundStyle(chrome.gold)
@@ -1666,11 +1767,11 @@ struct AlzidanFamilyWidgetEntryView: View {
             }
 
             if let event = pulseMoment {
-                Text(event.name)
+                Text(event.personLine.isEmpty ? event.typeLabel : event.personLine)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
-                Text(event.statusText)
+                Text(event.headline)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -1699,6 +1800,10 @@ struct AlzidanFamilyWidgetEntryView: View {
             return line
         }
         if let event = pulseMoment {
+            if EventVisibility.isFinjal(event.rawType) {
+                let host = event.personLine.isEmpty ? event.typeLabel : event.personLine
+                return "☕️ \(host)"
+            }
             let first = event.name.split(separator: " ").first.map(String.init) ?? event.name
             return "\(first) · \(event.typeLabel)"
         }

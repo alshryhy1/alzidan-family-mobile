@@ -476,10 +476,7 @@ export function HomeScreen({
                   style={({ pressed }) => [styles.sinceRow, pressed && styles.pressed]}
                 >
                   <View style={styles.sinceText}>
-                    <Text style={styles.sinceItemTitle}>
-                      {event.categoryLabel}
-                      {event.person ? ` · ${event.person}` : ''}
-                    </Text>
+                    <Text style={styles.sinceItemTitle}>{occasionHeadline(event)}</Text>
                     {relation ? <Text style={styles.sinceItemSub}>{relation}</Text> : null}
                   </View>
                   <Text style={styles.sinceGo}>عرض</Text>

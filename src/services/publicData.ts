@@ -1,6 +1,7 @@
 import type { Branch, FamilyEvent, PublicAffinityStats, TreeChild, TreeParent } from '../types';
 import { eventTypeArabicLabel } from '../utils/eventTypeLabels';
 import { eventFamilyOf, eventTextIsTypeEcho, newsIncidentDateIsPlausible, normalizePlaceKind, parseCoordinates } from '../utils/eventRequestMessage';
+import { normalizeOccasionHost } from '../utils/pulseOccasionHost';
 import type { MaternalKinshipLabel, MotherLinkRow, SpouseRow } from '../utils/maternalKinship';
 import {
   auntSpouseIdsForViewer,
@@ -247,7 +248,7 @@ function mapEvent(row: EventRow): FamilyEvent {
     categoryLabel: categoryLabel(category, row.type),
     title: eventTitle(row.type),
     type: row.type,
-    person: row.person,
+    person: normalizeOccasionHost(row.person),
     date: formatEventDate(row),
     eventDate: row.event_date ?? undefined,
     details: (() => {

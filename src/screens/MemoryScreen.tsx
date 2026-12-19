@@ -519,6 +519,10 @@ export function MemoryScreen({ branches: branchList }: { branches: Branch[] }) {
               </Pressable>
             </View>
           }
+          onSwipeBack={() => {
+            setSelectedPerson(null);
+            setDetailKind('all');
+          }}
           onRefresh={load}
           refreshing={loading}
           subtitle={selectedPerson.branchKey ? `فرع ${selectedPerson.branchKey}` : 'ذاكرة شخصية'}

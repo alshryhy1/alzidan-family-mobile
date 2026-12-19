@@ -25,6 +25,8 @@ import {
 import { heritagePalette, spacing, typography, type ThemePalette } from '../theme';
 import { shareEventToWhatsAppGroup } from '../utils/eventShareCard';
 import { parseOccasionDraft } from '../utils/occasionDraft';
+import { normalizeOccasionHost } from '../utils/pulseOccasionHost';
+import { occasionHeadline } from '../utils/pulseTodayRsvp';
 import { useTheme, useThemePalette } from '../theme/ThemeContext';
 import { useThemedStyles } from '../theme/useThemedStyles';
 import type { Branch, FamilyEvent, TreeChild } from '../types';
@@ -418,7 +420,7 @@ export function EventsScreen({
     }
     setAddFamily(draft.family);
     setAddType(draft.typeKey);
-    if (draft.person) setAddPerson(draft.person);
+    if (draft.person) setAddPerson(normalizeOccasionHost(draft.person));
     if (draft.hours) setAddFinjalHours(draft.hours);
     setAddOpen(true);
     setDraftNote('تمت التعبئة. راجع الحقول ثم أرسل. ما اننشر شيء.');
@@ -528,9 +530,10 @@ export function EventsScreen({
       setSubmitStatus({ kind: 'error', text: 'رقم جوال التواصل غير صحيح.' });
       return;
     }
+    const hostPerson = normalizeOccasionHost(addPerson);
     const factsError = validateEventFacts({
       type: selectedType.key,
-      person: addPerson,
+      person: hostPerson,
       dateLabel: addDate,
       place: addPlace,
       placeKind: addPlaceKind,
@@ -579,7 +582,7 @@ export function EventsScreen({
         const row = buildMemberOccasionRow({
           branch: addBranch,
           type: selectedType.key,
-          person: addPerson.trim(),
+          person: hostPerson,
           dateLabel: addDate.trim(),
           place: addPlace.trim(),
           placeKind: addPlaceKind,
@@ -636,7 +639,7 @@ export function EventsScreen({
         branch: addBranch,
         type: selectedType.key,
         typeLabel: selectedType.adminTypeLabel,
-        person: addPerson.trim(),
+        person: hostPerson,
         dateLabel: addDate.trim(),
         place: addPlace.trim(),
         placeKind: addPlaceKind,
@@ -676,7 +679,7 @@ export function EventsScreen({
         kind: 'event_card',
         status: 'pending',
         createdAt,
-        person: addPerson.trim(),
+        person: hostPerson,
         phone,
       });
 
@@ -716,7 +719,7 @@ export function EventsScreen({
       heroExtra={
         featuredEvent ? (
           <View style={styles.featured}>
-            <Text style={styles.featuredPerson}>{featuredEvent.person || featuredEvent.title}</Text>
+            <Text style={styles.featuredPerson}>{occasionHeadline(featuredEvent)}</Text>
             {(() => {
               const relation = occasionRelationLabel(
                 featuredEvent,
@@ -726,9 +729,6 @@ export function EventsScreen({
               );
               return relation ? <Text style={styles.featuredDate}>{relation}</Text> : null;
             })()}
-            <Text style={styles.featuredTitle}>
-              {stripMarkdownNoise(featuredEvent.title) || featuredEvent.categoryLabel}
-            </Text>
             {featuredEvent.date ? <Text style={styles.featuredDate}>{featuredEvent.date}</Text> : null}
           </View>
         ) : (
@@ -803,7 +803,7 @@ export function EventsScreen({
                 style={[styles.eventAccent, { backgroundColor: categoryColor[event.category] }]}
               />
               <View style={styles.eventBody}>
-              <Text style={styles.eventTitle}>{event.title}</Text>
+              <Text style={styles.eventTitle}>{occasionHeadline(event)}</Text>
               <View style={styles.eventHeader}>
                 <View
                   style={[
@@ -817,7 +817,6 @@ export function EventsScreen({
                 </View>
                 {event.date ? <Text style={styles.date}>{event.date}</Text> : null}
               </View>
-              {event.person ? <Text style={styles.person}>{event.person}</Text> : null}
               {(() => {
                 const relation = occasionRelationLabel(event, eventViewer, treeChildren, kinshipById);
                 return relation ? <Text style={styles.personMeta}>{relation}</Text> : null;

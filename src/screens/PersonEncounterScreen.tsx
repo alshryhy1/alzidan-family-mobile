@@ -15,6 +15,7 @@ import { OccasionInteractCard } from '../components/OccasionInteractCard';
 import { OwnTreeAddPanel } from '../components/OwnTreeAddPanel';
 import { OwnTreeEditPanel } from '../components/OwnTreeEditPanel';
 import { PersonPhoto } from '../components/PersonPhoto';
+import { useSwipeBack } from '../hooks/useSwipeBack';
 import { getCachedDeviceSession, resumeTrustedDevice } from '../services/deviceAuth';
 import { isAccountChild, isOwnTreeNode } from '../services/memberAddPerson';
 import { loadSelfPathFacts } from '../services/publicData';
@@ -97,6 +98,7 @@ export function PersonEncounterScreen({
   const p = useThemePalette();
   const styles = useThemedStyles(encounterStyles);
   const insets = useSafeAreaInsets();
+  const swipeBackHandlers = useSwipeBack(onClose);
   const name = leafPersonName(person.name);
   const branch = branchLabel(branches, person.branchKey);
   const lineage = publicLineageChain(person.name, mode === 'self' ? 8 : 3);
@@ -322,10 +324,11 @@ export function PersonEncounterScreen({
   }, [mode, person.id, person.name, person.parentName, person.branchKey, branch, childrenRows, memberPhone, activePhone, resumeTick]);
 
   return (
-    <View style={[styles.root, { paddingBottom: insets.bottom }]}>
+    <View style={[styles.root, { paddingBottom: insets.bottom }]} {...(swipeBackHandlers || null)}>
       <ScrollView
         bounces={false}
         contentContainerStyle={styles.scroll}
+        directionalLockEnabled
         showsVerticalScrollIndicator={false}
       >
         {/* —— Hero (deep green) —— */}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Pressable, Text, TextInput, View } from 'react-native';
 
 import { SceneShell } from '../components/scene';
@@ -47,15 +47,15 @@ export function QuranScreen({ onBack }: QuranScreenProps) {
   const [progress, setProgress] = useState(0);
   const [note, setNote] = useState('');
   const [reciterId, setReciterId] = useState<QuranReciterId>(DEFAULT_QURAN_RECITER_ID);
+  const openRef = useRef<QuranSurah | null>(null);
+  openRef.current = open;
 
   const rows = useMemo(() => filterQuranSurahs(query), [query]);
 
   useEffect(() => {
     void loadQuranBookmark().then(setBookmark);
     void loadQuranReciterId().then(setReciterId);
-    return () => {
-      stopReciter();
-    };
+    // Do not stopReciter on unmount — keep tilawah playing in background after exit.
   }, []);
 
   useEffect(() => {
@@ -110,28 +110,28 @@ export function QuranScreen({ onBack }: QuranScreenProps) {
   };
 
   const goHome = () => {
-    stopReciter();
-    setPlaying(false);
+    // Leave tilawah running in background when leaving the mushaf.
     onBack();
   };
 
   const goSurahs = () => {
-    stopReciter();
-    setPlaying(false);
+    // Keep current surah audio while browsing the list.
     setOpen(null);
+  };
+
+  const goBackRef = useRef(() => {});
+  goBackRef.current = () => {
+    if (openRef.current) goSurahs();
+    else goHome();
   };
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (open) {
-        goSurahs();
-        return true;
-      }
-      goHome();
+      goBackRef.current();
       return true;
     });
     return () => sub.remove();
-  }, [open]);
+  }, []);
 
   const reciterLabel = () => {
     if (busy && !downloaded) {
@@ -174,6 +174,7 @@ export function QuranScreen({ onBack }: QuranScreenProps) {
           <Text style={styles.heroBackText}>{open ? 'رجوع للسور' : 'رجوع للنبض'}</Text>
         </Pressable>
       }
+      onSwipeBack={() => goBackRef.current()}
       subtitle={subtitle}
       title={title}
       variant="archive"
@@ -257,9 +258,12 @@ export function QuranScreen({ onBack }: QuranScreenProps) {
                 onPress={() => void saveQuranBookmark(open.n, n).then(setBookmark)}
                 style={({ pressed }) => [styles.ayahRow, marked && styles.ayahMarked, pressed && styles.pressed]}
               >
-                <Text style={styles.ayahText}>
+                {/* Nested Text breaks some ayahs with pause marks on iOS — keep number as sibling. */}
+                <Text style={styles.ayahText} maxFontSizeMultiplier={1.35}>
                   {ayah}
-                  <Text style={styles.ayahNum}>{`  ﴿${n}﴾`}</Text>
+                </Text>
+                <Text style={styles.ayahNum} maxFontSizeMultiplier={1.2}>
+                  {`﴿${n}﴾`}
                 </Text>
               </Pressable>
             );
@@ -548,6 +552,7 @@ function quranStyles(p: ThemePalette) {
     ayahRow: {
       backgroundColor: p.creamLift,
       borderRadius: 14,
+      gap: 6,
       paddingHorizontal: spacing.md,
       paddingVertical: spacing.sm,
     },
@@ -559,14 +564,18 @@ function quranStyles(p: ThemePalette) {
       color: p.ink,
       fontSize: 22,
       fontWeight: '600' as const,
-      lineHeight: 40,
+      lineHeight: 48,
       textAlign: 'right' as const,
       writingDirection: 'rtl' as const,
     },
     ayahNum: {
+      alignSelf: 'flex-start' as const,
       color: p.gold,
       fontSize: 14,
       fontWeight: '800' as const,
+      lineHeight: 22,
+      textAlign: 'left' as const,
+      writingDirection: 'rtl' as const,
     },
     pressed: {
       opacity: 0.72,

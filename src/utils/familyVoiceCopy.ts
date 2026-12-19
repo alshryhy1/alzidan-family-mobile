@@ -29,11 +29,14 @@ type VisitLine = {
 };
 
 function sinceBit(item: VisitLine) {
+  const title = String(item.title || '').trim();
   const subtitle = String(item.subtitle || '').trim();
   if (item.kind === 'death') return subtitle ? `عزا ${subtitle}` : 'عزا';
   if (item.kind === 'health') return subtitle ? `اطمئنان على ${subtitle}` : 'خبر صحة';
   if (item.kind === 'inbox') return 'رسالة من العائلة';
-  return subtitle ? `${item.title} ${subtitle}` : item.title;
+  // Match Pulse cards: «فنجال بعد صلاة العشاء · عند ابو هيثم»
+  if (title && subtitle) return `${title} · ${subtitle}`;
+  return title || subtitle;
 }
 
 /** جملة واحدة مما فاته. من العناصر المحسوبة، بلا خبر جديد. */

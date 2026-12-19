@@ -6,6 +6,7 @@
  */
 import type { FamilyEvent } from '../types';
 import { isDeathEventType } from './eventVisibility';
+import { formatPulseOccasionHeadline } from './pulseOccasionHost';
 
 export type HomeTickerSources = {
   events?: FamilyEvent[];
@@ -67,12 +68,11 @@ export function formatEventTickerItem(event: FamilyEvent) {
   const detail = String(event.details || '').replace(/\s+/g, ' ').trim();
   const typeKey = String(event.type || '').trim().toLowerCase();
   const prefix = tickerPrefixForType(typeKey);
+  const headline = formatPulseOccasionHeadline(event);
   const isUpcoming = prefix === '📅';
   const core = isUpcoming
-    ? [event.title, event.person, detail, event.date ? event.date : '']
-        .filter(Boolean)
-        .join(' — ')
-    : [event.title, event.person, detail].filter(Boolean).join(' — ');
+    ? [headline, detail, event.date ? event.date : ''].filter(Boolean).join(' — ')
+    : [headline, detail].filter(Boolean).join(' — ');
   return core ? `${prefix} ${core}` : '';
 }
 

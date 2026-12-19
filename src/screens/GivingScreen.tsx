@@ -106,18 +106,21 @@ export function GivingScreen({
     }
   };
 
+  const goBack = () => {
+    if (pane === 'choose') onBack();
+    else setPane('choose');
+  };
+
   return (
     <SceneShell
       english="GIVING"
       eyebrow="مساران منفصلان"
       heroLead={
-        <Pressable
-          accessibilityRole="button"
-          onPress={pane === 'choose' ? onBack : () => setPane('choose')}
-        >
+        <Pressable accessibilityRole="button" onPress={goBack}>
           <Text style={styles.back}>{pane === 'choose' ? 'رجوع' : 'رجوع للمربعين'}</Text>
         </Pressable>
       }
+      onSwipeBack={goBack}
       onRefresh={() => void load()}
       subtitle={
         pane === 'support'

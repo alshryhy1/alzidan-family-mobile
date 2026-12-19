@@ -10,6 +10,7 @@ import {
   parseCoordinates,
   toIsoDateOrEmpty,
 } from '../utils/eventRequestMessage';
+import { normalizeOccasionHost } from '../utils/pulseOccasionHost';
 
 export type MemberOccasionRow = {
   branch_key: string;
@@ -49,7 +50,11 @@ export function buildMemberOccasionRow(input: {
   const typeMeta = findMobileEventType(input.type);
   const family = eventFamilyOf(input.type);
   const notice = isNoticeEventType(input.type);
-  const eventDate = toIsoDateOrEmpty(input.dateLabel);
+  // فنجال: تاريخ الحدث = يوم النشر حتى لا يُؤجَّل show_at لتاريخ بعيد في الودجت/السيرفر.
+  const createdDay = String(input.createdAt || '').slice(0, 10);
+  const eventDate = isFinjalEventType(typeMeta.key)
+    ? toIsoDateOrEmpty(createdDay) || toIsoDateOrEmpty(input.dateLabel)
+    : toIsoDateOrEmpty(input.dateLabel);
   const placeKind = normalizePlaceKind(input.placeKind);
   const coords = parseCoordinates(input.coords);
   const hospitalName = family === 'health' ? input.place.trim() : '';
@@ -58,7 +63,7 @@ export function buildMemberOccasionRow(input: {
   return {
     branch_key: input.branch.trim(),
     type: typeMeta.key,
-    person: input.person.trim(),
+    person: normalizeOccasionHost(input.person),
     date_label: input.dateLabel.trim() || eventDate,
     event_date: eventDate,
     hospital_name: hospitalName,
@@ -79,7 +84,7 @@ export function buildMemberOccasionRow(input: {
       family,
       type: typeMeta.key,
       typeLabel: typeMeta.adminTypeLabel,
-      person: input.person.trim(),
+      person: normalizeOccasionHost(input.person),
       date_label: input.dateLabel.trim() || null,
       event_date: eventDate || null,
       place: input.place.trim() || null,

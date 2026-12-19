@@ -2,7 +2,7 @@
   "expo": {
     "name": "عائلة مطلق الزيدان",
     "slug": "alzidan-family-mobile",
-    "version": "2.0.6",
+    "version": "2.0.7",
     "scheme": "com.alzidan.family2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -10,7 +10,7 @@
     "newArchEnabled": false,
     "ios": {
       "bundleIdentifier": "com.alzidan.family2",
-      "buildNumber": "88",
+      "buildNumber": "6",
       "newArchEnabled": false,
       "deploymentTarget": "16.4",
       "infoPlist": {
@@ -26,6 +26,7 @@
           "whatsapp"
         ],
         "UIBackgroundModes": [
+          "audio",
           "remote-notification"
         ]
       },
@@ -64,7 +65,13 @@
           "faceIDPermission": "يُستخدم قفل الجهاز لفتح حسابك على هذا الآيفون. لا تُرسل صورة الوجه خارج جهازك."
         }
       ],
-      "expo-audio"
+      [
+        "expo-audio",
+        {
+          "enableBackgroundPlayback": true,
+          "enableBackgroundRecording": false
+        }
+      ]
     ],
     "extra": {
       "supabaseUrl": "https://wbskjfdqpugnwvrykqcn.supabase.co",
