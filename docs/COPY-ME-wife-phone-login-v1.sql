@@ -1,19 +1,12 @@
--- الصق في Supabase → SQL Editor ثم Run.
--- يشمل أي زوجة من خارج العائلة إذا كان زوجها موجوداً في شجرة العائلة،
--- وليس زوجة واحدة بعينها. الزواج يجب أن يكون نشطاً.
--- رقم الجوال المحفوظ على الزواج يكفي للدخول وربط الجهاز.
--- طلب التسجيل يقبل اسمها في فرع زوجها.
--- نسخة المتجر الحالية 2.0.7 تدخل بدون رفع تطبيق بعد تشغيل هذا الملف:
--- يُنشأ لها شخص أنثى مخفي عن الزائر، ويُربط ملفها به.
--- آمن لإعادة التشغيل. لا يغيّر دخول الأعضاء أو المناديب الحالي.
+-- Open this file, Select All, paste in Supabase SQL Editor. Safe to re-run.
 
 create or replace function public.tree_wife_phone_key_v1(p_phone text)
 returns text
 language sql
 immutable
-as $$
+as $wk$
   select nullif(right(regexp_replace(coalesce(p_phone, ''), '\D', '', 'g'), 9), '');
-$$;
+$wk$;
 
 create or replace function public.tree_active_wife_by_phone_v1(p_phone text)
 returns public.tree_spouses
@@ -35,72 +28,13 @@ begin
   join public.tree_children h on h.id = s.husband_id
   where public.tree_wife_phone_key_v1(s.wife_phone) = v_key
     and s.wife_is_family_member is distinct from true
+    and lower(btrim(coalesce(s.status, 'active'))) in ('', 'active')
   order by s.updated_at desc nulls last, s.id desc
   limit 1;
   if not found then
     return null;
   end if;
   return v_row;
-end;
-$fn$;
-
-create or replace function public.tree_wife_ensure_hidden_person_v1(p_spouse_id bigint)
-returns bigint
-language plpgsql
-security definer
-set search_path = public
-as $fn$
-declare
-  v_wife public.tree_spouses%rowtype;
-  v_husband public.tree_children%rowtype;
-  v_id bigint;
-  v_leaf text;
-  v_parent text;
-  v_path text;
-begin
-  select * into v_wife from public.tree_spouses where id = p_spouse_id;
-  if v_wife.id is null then
-    return null;
-  end if;
-  if coalesce(v_wife.wife_person_id::text, '') <> '' then
-    select c.id into v_id
-    from public.tree_children c
-    where c.person_id = v_wife.wife_person_id
-    limit 1;
-    if v_id is not null then
-      return v_id;
-    end if;
-  end if;
-
-  select * into v_husband from public.tree_children where id = v_wife.husband_id;
-  if v_husband.id is null then
-    return null;
-  end if;
-
-  v_leaf := nullif(btrim(split_part(btrim(coalesce(v_wife.wife_name, '')), ' ', 1)), '');
-  if v_leaf is null then
-    return null;
-  end if;
-  v_parent := nullif(btrim(concat_ws(' ',
-    nullif(btrim(substr(btrim(coalesce(v_wife.wife_name, '')), char_length(v_leaf) + 1)), ''),
-    nullif(btrim(coalesce(v_wife.wife_family_name, '')), ''),
-    'زوجة ' || v_wife.id::text
-  )), '');
-  v_path := v_parent || '/' || v_leaf;
-
-  insert into public.tree_children (
-    branch_key, parent_name, parent, name, child_name, gender
-  ) values (
-    v_husband.branch_key, v_parent, v_parent, v_path, v_path, 'daughter'
-  )
-  returning id into v_id;
-
-  update public.tree_spouses
-  set wife_lineage = coalesce(nullif(btrim(coalesce(wife_lineage, '')), ''), v_path),
-      updated_at = now()
-  where id = v_wife.id;
-
-  return v_id;
 end;
 $fn$;
 
@@ -117,13 +51,11 @@ declare
   v_branch text;
   v_name text;
   v_phone text;
-  v_child_id bigint;
 begin
   v_wife := public.tree_active_wife_by_phone_v1(p_phone);
   if v_wife.id is null then
     return null;
   end if;
-  v_child_id := public.tree_wife_ensure_hidden_person_v1(v_wife.id);
 
   select m.*
     into v_member
@@ -145,16 +77,14 @@ begin
   v_phone := coalesce(nullif(btrim(coalesce(p_phone, '')), ''), v_wife.wife_phone);
 
   if v_member.id is null then
-    insert into public.member_profiles (phone, branch_key, display_name, status, person_id, tree_child_id)
-    values (v_phone, v_branch, v_name, 'active', v_wife.wife_person_id, v_child_id)
+    insert into public.member_profiles (phone, branch_key, display_name, status)
+    values (v_phone, v_branch, v_name, 'active')
     returning * into v_member;
   else
     update public.member_profiles
     set
       display_name = coalesce(nullif(btrim(coalesce(display_name, '')), ''), v_name),
       branch_key = coalesce(nullif(btrim(coalesce(branch_key, '')), ''), v_branch),
-      person_id = coalesce(person_id, v_wife.wife_person_id),
-      tree_child_id = coalesce(tree_child_id, v_child_id),
       status = case
         when coalesce(nullif(btrim(coalesce(status, '')), ''), 'active') = 'pending_family' then status
         else 'active'
@@ -186,7 +116,6 @@ begin
     return 'bad_phone';
   end if;
 
-  -- أي زوجة خارج العائلة، زوجها في الشجرة، ورقمها محفوظ على زواج نشط.
   v_wife := public.tree_active_wife_by_phone_v1(p_phone);
   if v_wife.id is not null then
     v_member := public.member_wife_ensure_profile_v1(p_phone);
@@ -332,7 +261,6 @@ as $fn$
 declare
   v_branch text := nullif(btrim(coalesce(p_branch, '')), '');
   v_tokens text[];
-  v_wife_hay text;
 begin
   if v_branch is null then
     return false;
@@ -382,7 +310,6 @@ begin
     return true;
   end if;
 
-  -- أي زوجة من خارج العائلة، زوجها في هذا الفرع، حتى لو لم تكن عقدة في الشجرة.
   return exists (
     select 1
     from public.tree_spouses s
@@ -390,13 +317,6 @@ begin
     where btrim(coalesce(h.branch_key, '')) = v_branch
       and lower(btrim(coalesce(s.status, 'active'))) in ('', 'active')
       and s.wife_is_family_member is distinct from true
-      and public.member_phone_fold_ar_v1(
-            concat_ws(' ',
-              nullif(btrim(coalesce(s.wife_name, '')), ''),
-              nullif(btrim(coalesce(s.wife_lineage, '')), ''),
-              nullif(btrim(coalesce(s.wife_family_name, '')), '')
-            )
-          ) is not null
       and position(
             v_tokens[1] in public.member_phone_fold_ar_v1(
               concat_ws(' ', s.wife_name, s.wife_lineage, s.wife_family_name)
@@ -416,8 +336,7 @@ begin
 end;
 $fn$;
 
--- جهّز ملف كل زوجة خارجية رقمها محفوظ الآن، إذا كان زوجها في الشجرة.
-do $$
+do $bf$
 declare
   r record;
 begin
@@ -432,10 +351,94 @@ begin
     perform public.member_wife_ensure_profile_v1(r.wife_phone);
   end loop;
 end;
-$$;
+$bf$;
 
--- صورة الزوجة الخارجية لحسابها فقط، مثل صورة بنت العائلة.
 alter table public.tree_spouses add column if not exists wife_photo_url text;
+
+drop function if exists public.tree_member_viewer_v1(text);
+
+create function public.tree_member_viewer_v1(p_phone text)
+returns table(
+  id bigint,
+  child_name text,
+  parent_name text,
+  branch_key text,
+  gender text,
+  display_name text,
+  photo_url text
+)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $fn$
+declare
+  v_digits text;
+  v_child_id bigint;
+  v_display text;
+  v_branch text;
+  v_wife public.tree_spouses%rowtype;
+  v_name text;
+begin
+  v_digits := nullif(right(regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g'), 9), '');
+  if v_digits is null or char_length(v_digits) < 9 then
+    return;
+  end if;
+
+  select mp.tree_child_id, mp.display_name, mp.branch_key
+    into v_child_id, v_display, v_branch
+  from public.member_profiles mp
+  where coalesce(mp.status, 'active') = 'active'
+    and right(regexp_replace(coalesce(mp.phone, ''), '[^0-9]', '', 'g'), 9) = v_digits
+  order by mp.updated_at desc nulls last, mp.id desc
+  limit 1;
+
+  if v_child_id is not null then
+    return query
+    select
+      c.id,
+      coalesce(c.child_name, c.name),
+      coalesce(c.parent_name, c.parent),
+      coalesce(c.branch_key, v_branch),
+      c.gender,
+      coalesce(
+        nullif(btrim(v_display), ''),
+        nullif(btrim(regexp_replace(coalesce(c.child_name, c.name, ''), '^.*/', '')), '')
+      ),
+      c.photo_url
+    from public.tree_children c
+    where c.id = v_child_id
+    limit 1;
+    return;
+  end if;
+
+  v_wife := public.tree_active_wife_by_phone_v1(p_phone);
+  if v_wife.id is null then
+    return;
+  end if;
+
+  select nullif(btrim(coalesce(c.branch_key, '')), '')
+    into v_branch
+  from public.tree_children c
+  where c.id = v_wife.husband_id
+  limit 1;
+
+  v_name := nullif(btrim(concat_ws(' ',
+    nullif(btrim(coalesce(v_wife.wife_name, '')), ''),
+    nullif(btrim(coalesce(v_wife.wife_family_name, '')), '')
+  )), '');
+
+  return query
+  select
+    (-1 * v_wife.id)::bigint,
+    v_name,
+    ''::text,
+    v_branch,
+    'daughter'::text,
+    coalesce(nullif(btrim(v_display), ''), v_name),
+    nullif(btrim(coalesce(v_wife.wife_photo_url, '')), '');
+end;
+$fn$;
 
 create or replace function public.tree_member_set_photo_v1(p_phone text, p_photo_url text)
 returns boolean
@@ -488,7 +491,6 @@ begin
 end;
 $fn$;
 
--- بعد الدخول: الزوجة الخارجية ترى الشجرة كاملة مثل نساء العائلة. الزائر يبقى على الرجال فقط.
 create or replace function public.tree_member_lineage_children_v1(p_phone text)
 returns table(
   id bigint,
@@ -577,18 +579,20 @@ begin
 end;
 $fn$;
 
-grant execute on function public.tree_member_set_photo_v1(text, text) to anon, authenticated;
-grant execute on function public.tree_member_lineage_children_v1(text) to anon, authenticated;
-
-revoke all on function public.tree_wife_ensure_hidden_person_v1(bigint) from public;
 revoke all on function public.tree_wife_phone_key_v1(text) from public;
 revoke all on function public.tree_active_wife_by_phone_v1(text) from public;
 revoke all on function public.member_wife_ensure_profile_v1(text) from public;
+grant execute on function public.tree_member_viewer_v1(text) to anon, authenticated;
+grant execute on function public.tree_member_set_photo_v1(text, text) to anon, authenticated;
+grant execute on function public.tree_member_lineage_children_v1(text) to anon, authenticated;
 grant execute on function public.member_device_eligible_kind_v1(text) to anon, authenticated;
 grant execute on function public.member_device_session_json_v1(text) to anon, authenticated;
 grant execute on function public.member_phone_register_name_in_tree_v1(text, text) to anon, authenticated;
 
--- مراجعة: كل زوجة خارجية نشطة وزوجها في الشجرة.
+drop function if exists public.tree_wife_ensure_hidden_person_v1(bigint);
+
+notify pgrst, 'reload schema';
+
 select
   s.id,
   s.wife_name,
