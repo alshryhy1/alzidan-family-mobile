@@ -10,7 +10,7 @@
     "newArchEnabled": false,
     "ios": {
       "bundleIdentifier": "com.alzidan.family2",
-      "buildNumber": "6",
+      "buildNumber": "7",
       "newArchEnabled": false,
       "deploymentTarget": "16.4",
       "infoPlist": {
@@ -48,6 +48,7 @@
     },
     "plugins": [
       "./plugins/withDisableNewArch",
+      "./plugins/withIosSceneLifecycle",
       "expo-video",
       [
         "expo-notifications",
