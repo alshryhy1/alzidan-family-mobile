@@ -7,6 +7,7 @@ import { PhoneField } from './PhoneField';
 import { SectionCard } from './SectionCard';
 import {
   prepareImagePickerAsset,
+  preparePickedMemoryDocument,
   submitMemoryItem,
   type MemoryPickedFile,
   type MemoryUiKind,
@@ -87,19 +88,22 @@ export function MemorySubmitPanel({ branches, defaultBranch }: MemorySubmitPanel
       }
       const doc = await DocumentPicker.getDocumentAsync({
         copyToCacheDirectory: true,
-        type:
-          memoryType === 'audio'
-            ? ['audio/*', 'audio/mpeg', 'audio/mp4']
-            : ['application/pdf', 'application/msword', 'com.adobe.pdf'],
+        // iOS يعطّل الملفات الباهتة إذا لم يطابق نوع المنتقي، حتى لو كانت شهادة بلا امتداد.
+        type: memoryType === 'audio' ? ['audio/*', 'audio/mpeg', 'audio/mp4'] : '*/*',
       });
       if (doc.canceled || !doc.assets?.length) return;
       const asset = doc.assets[0];
-      setPickedMemoryFile({
-        uri: asset.uri,
-        mimeType: asset.mimeType,
-        fileName: asset.name,
-        kind: memoryType as MemoryUiKind,
-      });
+      if (memoryType === 'document') {
+        const picked = await preparePickedMemoryDocument(asset);
+        setPickedMemoryFile(picked);
+      } else {
+        setPickedMemoryFile({
+          uri: asset.uri,
+          mimeType: asset.mimeType,
+          fileName: asset.name,
+          kind: memoryType as MemoryUiKind,
+        });
+      }
       setStatus({ kind: 'success', text: 'تم اختيار الملف.' });
     } catch (error) {
       setStatus({
@@ -298,6 +302,11 @@ export function MemorySubmitPanel({ branches, defaultBranch }: MemorySubmitPanel
                 ? `تم اختيار: ${pickedMemoryFile.fileName}`
                 : 'لم يُختَر ملف بعد — الرفع إلزامي لهذا النوع.'}
             </Text>
+            {memoryType === 'document' ? (
+              <Text style={styles.fileHint}>
+                يمكن رفع PDF أو صورة الشهادة أو ملف Word. إذا ظهر الملف باهتًا، افتحه مرة من تطبيق الملفات حتى يُحمَّل على الجهاز ثم أعد الاختيار.
+              </Text>
+            ) : null}
           </>
         ) : null}
         <ActionButton label={submitting ? 'جاري الرفع...' : 'إرسال الذكرى'} onPress={submitMemory} />

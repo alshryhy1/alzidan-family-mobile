@@ -1,6 +1,18 @@
+import { File } from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 import * as ImageManipulator from 'expo-image-manipulator';
 import type { ImagePickerAsset } from 'expo-image-picker';
 
+import {
+  MEMORY_DOCUMENT_MAX_BYTES,
+  detectDocxFromArchiveBytes,
+  detectMemoryDocumentFromHeader,
+  detectMemoryDocumentFromMeta,
+  fileNameWithDetectedExt,
+  isZipHeader,
+  memoryDocumentRejectMessage,
+  memoryDocumentTooLargeMessage,
+} from '../utils/memoryDocumentPick';
 import { canonicalizePhone, isValidStoredPhone } from '../utils/phone';
 import { submitFamilyRequest } from './submitFamilyRequest';
 import { uploadPublicFileUri } from './supabase';
@@ -21,8 +33,6 @@ const KIND_MAP: Record<MemoryUiKind, string> = {
   story: 'story',
   document: 'document',
 };
-
-const MEMORY_MEDIA_MAX_BYTES = 50 * 1024 * 1024;
 
 export type MemorySubmitInput = {
   branchKey: string;
@@ -101,12 +111,62 @@ export function validateMemorySubmit(input: MemorySubmitInput) {
   return '';
 }
 
+function base64ToBytes(value: string) {
+  const binary = globalThis.atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+async function readDocumentBytes(uri: string, length: number) {
+  const encoded = await FileSystem.readAsStringAsync(uri, {
+    encoding: FileSystem.EncodingType.Base64,
+    length,
+    position: 0,
+  });
+  return base64ToBytes(encoded);
+}
+
+export async function preparePickedMemoryDocument(asset: {
+  uri: string;
+  name?: string | null;
+  mimeType?: string | null;
+  size?: number | null;
+}): Promise<MemoryPickedFile> {
+  const file = new File(asset.uri);
+  const size = asset.size || file.size || 0;
+  if (size > MEMORY_DOCUMENT_MAX_BYTES) {
+    throw new Error(memoryDocumentTooLargeMessage());
+  }
+
+  let detected = detectMemoryDocumentFromMeta(asset.name, asset.mimeType || file.type);
+  if (!detected) {
+    const header = await readDocumentBytes(asset.uri, 32);
+    detected = detectMemoryDocumentFromHeader(header);
+    if (!detected && isZipHeader(header)) {
+      detected = detectDocxFromArchiveBytes(await readDocumentBytes(asset.uri, 8192));
+    }
+  }
+  if (!detected) {
+    throw new Error(memoryDocumentRejectMessage());
+  }
+
+  return {
+    uri: asset.uri,
+    mimeType: detected.mimeType,
+    fileName: fileNameWithDetectedExt(asset.name, detected.ext),
+    kind: 'document',
+  };
+}
+
 export async function uploadMemoryPickedFile(picked: MemoryPickedFile, requestId = memoryRequestId()) {
   let uploadUri = picked.uri;
   let contentType = picked.mimeType || defaultMime(picked.kind);
   let ext = extensionFromName(picked.fileName || '', defaultExt(picked.kind));
+  const isImageDocument =
+    picked.kind === 'document' && String(picked.mimeType || '').toLowerCase().startsWith('image/');
 
-  if (picked.kind === 'image') {
+  if (picked.kind === 'image' || isImageDocument) {
     const converted = await ImageManipulator.manipulateAsync(picked.uri, [], {
       compress: 0.86,
       format: ImageManipulator.SaveFormat.JPEG,
